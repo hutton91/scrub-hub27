@@ -196,8 +196,9 @@
 
     .toggle-row {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); margin-bottom: 12px;
+      padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); margin-bottom: 10px;
     }
+    .toggle-row:last-child { margin-bottom: 0; }
     .toggle-row span { display: block; font-size: 13px; font-weight: 700; }
     .toggle-row small { display: block; font-size: 11px; color: var(--text-muted); margin-top: 2px; }
     .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
@@ -209,6 +210,12 @@
     }
     .switch input:checked + .slider { background: var(--primary); }
     .switch input:checked + .slider:before { transform: translateX(20px); }
+
+    .sub-config-box {
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      border: 1px dashed var(--border); background: var(--surface);
+      margin-top: -4px; margin-bottom: 10px;
+    }
 
     .tug-bar { height: 10px; border-radius: 999px; overflow: hidden; display: flex; background: var(--surface-2); margin: 10px 0 6px; }
     .tug-seg { height: 100%; transition: width 300ms ease; }
@@ -663,6 +670,7 @@
         const STORAGE_HOUSE_KEY = 'scrubhub_household_v1';
         const STORAGE_ACTIVE_KEY = 'scrubhub_active_member_v1';
         const STORAGE_MEMBER_MAP_KEY = 'scrubhub_member_by_code_v1';
+        const STORAGE_NOTIF_PREFS_KEY = 'scrubhub_notif_prefs_v1';
         const THEME_KEY = 'scrubhub_theme';
 
         (function migrateLegacyStorage() {
@@ -745,6 +753,7 @@
           ];
         }
 
+        // ==================== THEME MANAGEMENT ====================
         const darkMediaQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
         let themeMode = safeGet(THEME_KEY) || 'system';
         if (!['system', 'light', 'dark'].includes(themeMode)) themeMode = 'system';
@@ -778,6 +787,174 @@
           if (themeBtn) applyTheme(themeBtn.dataset.themeMode);
         });
 
+        // ==================== PUSH NOTIFICATION PREFS & ENGINE ====================
+        const DEFAULT_NOTIF_PREFS = {
+          dailyEnabled: false,
+          dailyTime: '19:00',
+          lastDailySentDate: '',
+          overtakenEnabled: true,
+          lastOvertakenKey: '',
+          streakEnabled: true,
+          streakThreshold: 2,
+          lastStreakKey: '',
+          lastRanksByCode: {}
+        };
+
+        function loadNotifPrefs() {
+          try {
+            const raw = safeGet(STORAGE_NOTIF_PREFS_KEY);
+            const parsed = raw ? JSON.parse(raw) : {};
+            const merged = {
+              ...DEFAULT_NOTIF_PREFS,
+              ...(parsed && typeof parsed === 'object' ? parsed : {})
+            };
+            if (!/^\d{2}:\d{2}$/.test(merged.dailyTime)) merged.dailyTime = '19:00';
+            merged.streakThreshold = Math.max(2, Math.min(10, parseInt(merged.streakThreshold, 10) || 2));
+            if (!merged.lastRanksByCode || typeof merged.lastRanksByCode !== 'object') merged.lastRanksByCode = {};
+            return merged;
+          } catch (_) {
+            return { ...DEFAULT_NOTIF_PREFS, lastRanksByCode: {} };
+          }
+        }
+        let notifPrefs = loadNotifPrefs();
+        function saveNotifPrefs() {
+          safeSet(STORAGE_NOTIF_PREFS_KEY, JSON.stringify(notifPrefs));
+        }
+
+        function getNotificationSupport() {
+          return typeof window !== 'undefined' && 'Notification' in window;
+        }
+        function getNotificationPermission() {
+          if (!getNotificationSupport()) return 'unsupported';
+          return Notification.permission;
+        }
+
+        function fireScrubNotification(title, body, tag = 'scrubhub') {
+          let deliveredBrowser = false;
+          if (getNotificationSupport() && Notification.permission === 'granted') {
+            try {
+              const n = new Notification(title, { body, tag, renotify: true });
+              n.onclick = () => { try { window.focus(); n.close(); } catch (_) {} };
+              deliveredBrowser = true;
+            } catch (_) {
+              deliveredBrowser = false;
+            }
+          }
+          showToast(deliveredBrowser ? `🔔 ${title}` : `🔔 ${title}: ${body}`);
+        }
+
+        async function requestNotificationPermission() {
+          if (!getNotificationSupport()) {
+            showToast('Browser notifications are not supported here; using in-app alerts');
+            renderSettings();
+            return;
+          }
+          try {
+            const perm = await Notification.requestPermission();
+            showToast(perm === 'granted' ? 'Browser notifications enabled!' : `Notification permission: ${perm}`);
+          } catch (_) {
+            showToast('Could not request notification permission');
+          }
+          renderSettings();
+        }
+
+        function getLocalDateKey(d = new Date()) {
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, '0');
+          const day = String(d.getDate()).padStart(2, '0');
+          return `${y}-${m}-${day}`;
+        }
+
+        function computeMemberRank(h, memberId) {
+          if (!h || !Array.isArray(h.members) || !h.members.length) return null;
+          const ranked = [...h.members].sort((a, b) => (Number(b.points || 0) - Number(a.points || 0)));
+          const idx = ranked.findIndex((m) => m.id === memberId);
+          return idx === -1 ? null : idx + 1;
+        }
+
+        function evaluatePushAlerts(prevRankOverride = null) {
+          const me = getActiveMember();
+          if (!household || !me) return;
+          const code = household.joinCode || 'DEFAULT';
+          const currentRank = computeMemberRank(household, me.id);
+          const prevRank = prevRankOverride !== null
+            ? prevRankOverride
+            : (notifPrefs.lastRanksByCode[code] ?? null);
+
+          // 1. Overtaken on leaderboard alert
+          if (notifPrefs.overtakenEnabled && currentRank !== null && prevRank !== null && currentRank > prevRank) {
+            const ranked = [...household.members].sort((a, b) => (Number(b.points || 0) - Number(a.points || 0)));
+            const leaderAhead = ranked[currentRank - 2];
+            const overtakeKey = `${code}:${me.id}:r${prevRank}->r${currentRank}:pts${ranked[0]?.points || 0}`;
+            if (notifPrefs.lastOvertakenKey !== overtakeKey) {
+              notifPrefs.lastOvertakenKey = overtakeKey;
+              saveNotifPrefs();
+              const who = leaderAhead ? leaderAhead.name : 'a housemate';
+              fireScrubNotification(
+                'Overtaken on the leaderboard!',
+                `${who} moved ahead of you into #${currentRank} in ${household.name}.`,
+                'scrubhub-overtaken'
+              );
+            }
+          }
+          if (currentRank !== null) {
+            notifPrefs.lastRanksByCode[code] = currentRank;
+            saveNotifPrefs();
+          }
+
+          // 2. Activity streak / multiple tasks by others between your completions
+          if (notifPrefs.streakEnabled && Array.isArray(household.history) && household.history.length > 0) {
+            let othersSinceMine = 0;
+            const otherIds = [];
+            for (const entry of household.history) {
+              if (!entry || !entry.id) continue;
+              if (entry.memberId === me.id) break;
+              othersSinceMine += 1;
+              if (entry.memberName && !otherIds.includes(entry.memberName)) otherIds.push(entry.memberName);
+            }
+            const threshold = Math.max(2, Number(notifPrefs.streakThreshold || 2));
+            if (othersSinceMine >= threshold) {
+              const latestId = household.history[0].id;
+              const streakKey = `${code}:${me.id}:${latestId}:${othersSinceMine}`;
+              if (notifPrefs.lastStreakKey !== streakKey) {
+                notifPrefs.lastStreakKey = streakKey;
+                saveNotifPrefs();
+                const namesText = otherIds.slice(0, 2).join(' & ') || 'Housemates';
+                fireScrubNotification(
+                  'Housemates are on a streak!',
+                  `${namesText} completed ${othersSinceMine} chores since your last one.`,
+                  'scrubhub-streak'
+                );
+              }
+            }
+          }
+        }
+
+        function checkDailyReminder() {
+          if (!notifPrefs.dailyEnabled || !household) return;
+          const now = new Date();
+          const todayKey = getLocalDateKey(now);
+          if (notifPrefs.lastDailySentDate === todayKey) return;
+          const [hh, mm] = String(notifPrefs.dailyTime || '19:00').split(':').map((n) => parseInt(n, 10));
+          if (Number.isNaN(hh) || Number.isNaN(mm)) return;
+          const nowMins = now.getHours() * 60 + now.getMinutes();
+          const targetMins = hh * 60 + mm;
+          if (nowMins >= targetMins) {
+            notifPrefs.lastDailySentDate = todayKey;
+            saveNotifPrefs();
+            const me = getActiveMember();
+            const myTurnCount = household.chores.filter((c) => c.rotate ? c.currentAssigneeId === me?.id : c.assignees.includes(me?.id)).length;
+            fireScrubNotification(
+              'Daily Scrub Hub Reminder',
+              myTurnCount > 0
+                ? `You have ${myTurnCount} chore${myTurnCount > 1 ? 's' : ''} up on your turn in ${household.name}.`
+                : `Check today's chores and shopping list in ${household.name}.`,
+              'scrubhub-daily'
+            );
+          }
+        }
+
+        // ==================== APP STATE ====================
         let household = null;
         let activeMemberId = safeGet(STORAGE_ACTIVE_KEY) || null;
         let currentTab = 'chores';
@@ -810,6 +987,40 @@
           h.chores.forEach((c) => {
             if (!Array.isArray(c.assignees)) c.assignees = c.assignedTo ? [c.assignedTo] : [];
             if (c.currentAssigneeId === undefined) c.currentAssigneeId = c.assignees[0] || null;
+          });
+          reconcileScoresFromHistory(h);
+          return h;
+        }
+        function reconcileScoresFromHistory(h) {
+          if (!h || !Array.isArray(h.members)) return h;
+          const byId = new Map();
+          h.members.forEach((m) => {
+            if (!m || !m.id) return;
+            const existing = byId.get(m.id);
+            if (!existing) {
+              byId.set(m.id, { ...m, points: Math.max(0, Number(m.points || 0)) });
+            } else {
+              byId.set(m.id, {
+                ...existing,
+                ...m,
+                isAdmin: Boolean(existing.isAdmin || m.isAdmin),
+                points: Math.max(0, Number(existing.points || 0), Number(m.points || 0))
+              });
+            }
+          });
+          h.members = Array.from(byId.values());
+
+          const historyCreditsByMember = new Map();
+          (Array.isArray(h.history) ? h.history : []).forEach((entry) => {
+            if (!entry || !entry.memberId) return;
+            const pts = Math.max(0, Number(entry.points || 0));
+            historyCreditsByMember.set(entry.memberId, (historyCreditsByMember.get(entry.memberId) || 0) + pts);
+          });
+
+          h.members.forEach((m) => {
+            const credited = historyCreditsByMember.get(m.id) || 0;
+            const current = Math.max(0, Number(m.points || 0));
+            if (credited > current) m.points = credited;
           });
           return h;
         }
@@ -898,19 +1109,43 @@
           });
           return Array.from(map.values());
         }
+        function mergeMembersById(localMembers = [], remoteMembers = []) {
+          const map = new Map();
+          const upsert = (m, isLocal) => {
+            if (!m || !m.id) return;
+            const prev = map.get(m.id);
+            if (!prev) {
+              map.set(m.id, { ...m, points: Math.max(0, Number(m.points || 0)) });
+              return;
+            }
+            const prevPts = Math.max(0, Number(prev.points || 0));
+            const nextPts = Math.max(0, Number(m.points || 0));
+            const merged = isLocal
+              ? { ...prev, ...m, points: Math.max(prevPts, nextPts) }
+              : { ...m, ...prev, points: Math.max(prevPts, nextPts) };
+            merged.isAdmin = Boolean(prev.isAdmin || m.isAdmin);
+            map.set(m.id, merged);
+          };
+          (Array.isArray(remoteMembers) ? remoteMembers : []).forEach((m) => upsert(m, false));
+          (Array.isArray(localMembers) ? localMembers : []).forEach((m) => upsert(m, true));
+          return Array.from(map.values());
+        }
         function mergeHouseholdState(local, remote) {
           const base = normalizeHousehold(remote ? JSON.parse(JSON.stringify(remote)) : null);
           const loc = normalizeHousehold(local ? JSON.parse(JSON.stringify(local)) : null);
           if (!base) return loc;
           if (!loc) return base;
           const localNewer = (loc.updatedAt || 0) >= (base.updatedAt || 0);
-          const mergedMembers = mergeListById(loc.members, base.members);
+          const mergedMembers = mergeMembersById(loc.members, base.members);
           [activeMemberId, pendingJoinMember && pendingJoinMember.id].filter(Boolean).forEach((pid) => {
             if (!mergedMembers.some((m) => m.id === pid)) {
               const lm = loc.members.find((m) => m.id === pid) || (pendingJoinMember && pendingJoinMember.id === pid ? pendingJoinMember : null);
               if (lm) mergedMembers.push(lm);
             }
           });
+          const mergedHistory = mergeListById(loc.history, base.history)
+            .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+            .slice(0, 100);
           const mergedInvites = [];
           const seenEmails = new Set();
           [...(localNewer ? loc.pendingInvites : base.pendingInvites), ...(localNewer ? base.pendingInvites : loc.pendingInvites)].forEach((inv) => {
@@ -927,7 +1162,7 @@
             members: mergedMembers,
             chores: mergeListById(loc.chores, base.chores),
             shopping: mergeListById(loc.shopping, base.shopping),
-            history: mergeListById(loc.history, base.history).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 100),
+            history: mergedHistory,
             pendingInvites: mergedInvites,
             pendingApprovals: mergeListById(loc.pendingApprovals, base.pendingApprovals),
             updatedAt: Math.max(loc.updatedAt || 0, base.updatedAt || 0)
@@ -981,6 +1216,7 @@
                 safeSet(STORAGE_HOUSE_KEY, JSON.stringify(household));
                 if (activeMemberId) safeSet(STORAGE_ACTIVE_KEY, activeMemberId);
                 renderAll();
+                evaluatePushAlerts();
               }
               if (household) setDoc(firestoreDocRef, household, { merge: true }).catch(() => {});
 
@@ -1012,6 +1248,7 @@
                   if (activeMemberId) { safeSet(STORAGE_ACTIVE_KEY, activeMemberId); rememberMemberForCode(joinCode, activeMemberId); }
                   pendingJoinMember = null;
                   renderAll();
+                  evaluatePushAlerts();
                 }
               }, () => { cloudConnected = false; updateSyncPill(); });
             })()]);
@@ -1128,7 +1365,7 @@
           const me = getActiveMember();
           const chore = household.chores.find((c) => c.id === choreId);
           if (!me || !chore) return;
-          me.points = (me.points || 0) + Number(chore.points || 0);
+          const ptsEarned = Math.max(0, Number(chore.points || 0));
           const prevAssigneeId = chore.currentAssigneeId || null;
           let nextMemberName = null;
           if (chore.rotate) {
@@ -1141,13 +1378,20 @@
           }
           const entry = {
             id: uid('hist'), choreId: chore.id, choreName: chore.name, choreIcon: chore.icon || '✅',
-            points: Number(chore.points || 0), memberId: me.id, memberName: me.name, memberColor: me.color,
+            points: ptsEarned, memberId: me.id, memberName: me.name, memberColor: me.color,
             timestamp: Date.now(), prevAssigneeId, rotatedToName: nextMemberName
           };
           household.history.unshift(entry);
           if (household.history.length > 100) household.history.pop();
-          saveHousehold(); renderAll();
-          showToast(nextMemberName ? `+${chore.points} pts • Next up: ${nextMemberName} ↻` : `+${chore.points} pts for ${chore.name}!`, entry.id);
+          me.points = Math.max(0, Number(me.points || 0)) + ptsEarned;
+          reconcileScoresFromHistory(household);
+          saveHousehold();
+          if (household.joinCode) {
+            notifPrefs.lastRanksByCode[household.joinCode] = computeMemberRank(household, me.id);
+            saveNotifPrefs();
+          }
+          renderAll();
+          showToast(nextMemberName ? `+${ptsEarned} pts • Next up: ${nextMemberName} ↻` : `+${ptsEarned} pts for ${chore.name}!`, entry.id);
         }
 
         function undoHistoryEntry(entryId) {
@@ -1161,6 +1405,7 @@
           const chore = household.chores.find((c) => c.id === entry.choreId);
           if (chore && entry.prevAssigneeId !== undefined) chore.currentAssigneeId = entry.prevAssigneeId;
           household.history.splice(idx, 1);
+          reconcileScoresFromHistory(household);
           saveHousehold(); renderAll(); showToast(`Undid "${entry.choreName}" (-${entry.points} pts)`);
         }
 
@@ -1204,6 +1449,10 @@
           const me = getActiveMember();
           if (!container || !household || !me) return;
           const adminCount = household.members.filter((m) => m.isAdmin).length;
+          const perm = getNotificationPermission();
+          const permBadgeClass = perm === 'granted' ? 'badge-green' : (perm === 'denied' ? 'badge-red' : 'badge-amber');
+          const permLabel = perm === 'granted' ? 'Granted' : (perm === 'denied' ? 'Blocked' : (perm === 'unsupported' ? 'In-App Only' : 'Not Requested'));
+
           container.innerHTML = `
             <div class="card" id="settings-appearance-card">
               <h2 class="card-title">Appearance</h2>
@@ -1214,6 +1463,60 @@
                 <button type="button" class="seg-btn ${themeMode === 'dark' ? 'active' : ''}" data-theme-mode="dark">🌙 Dark</button>
               </div>
             </div>
+
+            <div class="card" id="settings-notifications-card">
+              <div class="row-between" style="margin-bottom:4px;">
+                <h2 class="card-title" style="margin:0;">Push Notifications</h2>
+                <span class="badge ${permBadgeClass}">${escapeHtml(permLabel)}</span>
+              </div>
+              <p class="card-sub">Alerts are saved per device. If browser alerts are blocked, Scrub Hub falls back to in-app banners.</p>
+
+              <div class="row" style="margin-bottom:12px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="notif-request-btn" style="flex:1;">
+                  ${perm === 'granted' ? 'Notifications Enabled' : 'Enable Browser Notifications'}
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="notif-test-btn">Test Alert</button>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <span>Daily Reminder</span>
+                  <small>Ping once a day at your chosen time</small>
+                </div>
+                <label class="switch"><input id="notif-daily-toggle" type="checkbox" ${notifPrefs.dailyEnabled ? 'checked' : ''} /><span class="slider"></span></label>
+              </div>
+              <div class="sub-config-box ${notifPrefs.dailyEnabled ? '' : 'hidden'}" id="notif-daily-time-box">
+                <div class="row-between">
+                  <label for="notif-daily-time" style="font-size:12px;font-weight:700;color:var(--text-muted);">Reminder Time</label>
+                  <input id="notif-daily-time" class="input" type="time" value="${escapeHtml(notifPrefs.dailyTime)}" style="width:136px;padding:7px 10px;" />
+                </div>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <span>Overtaken on Leaderboard</span>
+                  <small>Alert when a housemate passes your rank</small>
+                </div>
+                <label class="switch"><input id="notif-overtaken-toggle" type="checkbox" ${notifPrefs.overtakenEnabled ? 'checked' : ''} /><span class="slider"></span></label>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <span>Housemate Activity Streak</span>
+                  <small>Alert when others log multiple chores before you do</small>
+                </div>
+                <label class="switch"><input id="notif-streak-toggle" type="checkbox" ${notifPrefs.streakEnabled ? 'checked' : ''} /><span class="slider"></span></label>
+              </div>
+              <div class="sub-config-box ${notifPrefs.streakEnabled ? '' : 'hidden'}" id="notif-streak-box">
+                <div class="row-between">
+                  <label for="notif-streak-threshold" style="font-size:12px;font-weight:700;color:var(--text-muted);">Tasks by others before alert</label>
+                  <select id="notif-streak-threshold" class="select" style="width:110px;padding:7px 10px;">
+                    ${[2, 3, 4, 5].map((n) => `<option value="${n}" ${notifPrefs.streakThreshold === n ? 'selected' : ''}>${n}+ tasks</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+            </div>
+
             <form id="settings-profile-form" class="card">
               <h2 class="card-title">Your Profile</h2>
               <div class="field"><label for="settings-name-input">Your Name</label><div class="row"><div id="settings-avatar-preview" class="avatar" style="width:40px;height:40px;font-size:14px;background:${escapeHtml(me.color)};">${escapeHtml(getInitials(me.name))}</div><input id="settings-name-input" class="input" type="text" value="${escapeHtml(me.name)}" required /></div></div>
@@ -1234,6 +1537,45 @@
               <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;"><span>Saved Device ID</span><code>${escapeHtml(me.id)}</code></div>
             </div>
           `;
+
+          // Bind Push Notification controls
+          $('notif-request-btn').addEventListener('click', requestNotificationPermission);
+          $('notif-test-btn').addEventListener('click', () => {
+            fireScrubNotification('Scrub Hub Test Alert', 'Notifications are wired up and working on this device.', 'scrubhub-test');
+          });
+          $('notif-daily-toggle').addEventListener('change', (e) => {
+            notifPrefs.dailyEnabled = e.target.checked;
+            notifPrefs.lastDailySentDate = '';
+            saveNotifPrefs();
+            $('notif-daily-time-box').classList.toggle('hidden', !notifPrefs.dailyEnabled);
+            checkDailyReminder();
+          });
+          $('notif-daily-time').addEventListener('change', (e) => {
+            if (/^\d{2}:\d{2}$/.test(e.target.value)) {
+              notifPrefs.dailyTime = e.target.value;
+              notifPrefs.lastDailySentDate = '';
+              saveNotifPrefs();
+              showToast(`Daily reminder set for ${notifPrefs.dailyTime}`);
+            }
+          });
+          $('notif-overtaken-toggle').addEventListener('change', (e) => {
+            notifPrefs.overtakenEnabled = e.target.checked;
+            notifPrefs.lastOvertakenKey = '';
+            saveNotifPrefs();
+          });
+          $('notif-streak-toggle').addEventListener('change', (e) => {
+            notifPrefs.streakEnabled = e.target.checked;
+            notifPrefs.lastStreakKey = '';
+            saveNotifPrefs();
+            $('notif-streak-box').classList.toggle('hidden', !notifPrefs.streakEnabled);
+          });
+          $('notif-streak-threshold').addEventListener('change', (e) => {
+            notifPrefs.streakThreshold = Math.max(2, Math.min(10, parseInt(e.target.value, 10) || 2));
+            notifPrefs.lastStreakKey = '';
+            saveNotifPrefs();
+          });
+
+          // Bind Settings Profile swatches & form
           renderColorSwatches($('settings-color-swatches'), me.color, (hex) => { me.color = hex; saveHousehold(); renderAll(); });
           $('settings-name-input').addEventListener('input', (e) => { $('settings-avatar-preview').textContent = getInitials(e.target.value); });
           $('settings-profile-form').addEventListener('submit', (e) => { e.preventDefault(); const n = $('settings-name-input').value.trim(); if (n) { me.name = n; saveHousehold(); renderAll(); showToast('Profile updated'); } });
@@ -1467,10 +1809,16 @@
         if (joinParam && (!household || household.joinCode !== joinParam)) {
           openOnboarding('join', Boolean(household), joinParam);
         } else if (household) {
-          renderAll(); initCloudSync(household.joinCode);
+          renderAll();
+          initCloudSync(household.joinCode);
+          evaluatePushAlerts();
+          checkDailyReminder();
         } else {
           openOnboarding('create', false);
         }
+
+        // Poll once a minute for daily reminder delivery while app is open
+        window.setInterval(checkDailyReminder, 60000);
       } catch (err) {
         const rec = document.getElementById('error-recovery');
         const msg = document.getElementById('error-recovery-msg');
@@ -1478,7 +1826,10 @@
         if (root) root.classList.add('hidden');
         if (msg) msg.textContent = err && err.message ? err.message : 'Unexpected startup error.';
         if (rec) rec.classList.remove('hidden');
-        $('error-reset-btn').addEventListener('click', () => { try { window.localStorage.clear(); } catch (_) {} window.location.reload(); });
+        const resetBtn = document.getElementById('error-reset-btn');
+        if (resetBtn) {
+          resetBtn.addEventListener('click', () => { try { window.localStorage.clear(); } catch (_) {} window.location.reload(); });
+        }
       }
     });
   </script>
