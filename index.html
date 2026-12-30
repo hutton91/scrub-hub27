@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+  window.__app_id = "scrub-hub-27";
+  window.__firebase_config = JSON.stringify({
+    apiKey: "AIzaSyDc5BGN2uxN5nBbaVN8T42qcRBwjSckxOI",
+    authDomain: "scrub-hub-27.firebaseapp.com",
+    projectId: "scrub-hub-27",
+    storageBucket: "scrub-hub-27.firebasestorage.app",
+    messagingSenderId: "983777835790",
+    appId: "1:983777835790:web:ddf7a60d4ba089f11c755f"
+  });
+</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta id="meta-theme-color" name="theme-color" content="#F6F7FB" />
+  <title>FlatMate — Household Chores & Shopping</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F6F7FB;
+      --surface: #FFFFFF;
+      --surface-2: #EEF1F7;
+      --border: #E2E6F0;
+      --text: #111827;
+      --text-muted: #64748B;
+      --primary: #4F46E5;
+      --primary-soft: rgba(79, 70, 229, 0.12);
+      --amber-bg: #FEF3C7;
+      --amber-text: #92400E;
+      --amber-border: #FDE68A;
+      --green-bg: #DCFCE7;
+      --green-text: #166534;
+      --red-bg: #FEE2E2;
+      --red-text: #991B1B;
+      --blue-bg: #DBEAFE;
+      --blue-text: #1E40AF;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.18);
+      --radius: 18px;
+      --radius-sm: 12px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #111318;
+      --surface: #1B1E26;
+      --surface-2: #252A35;
+      --border: #333A48;
+      --text: #F1F5F9;
+      --text-muted: #94A3B8;
+      --primary: #6366F1;
+      --primary-soft: rgba(99, 102, 241, 0.2);
+      --amber-bg: rgba(245, 158, 11, 0.16);
+      --amber-text: #FBBF24;
+      --amber-border: rgba(245, 158, 11, 0.35);
+      --green-bg: rgba(34, 197, 94, 0.16);
+      --green-text: #4ADE80;
+      --red-bg: rgba(239, 68, 68, 0.16);
+      --red-text: #F87171;
+      --blue-bg: rgba(59, 130, 246, 0.18);
+      --blue-text: #60A5FA;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+      --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.6);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    button, input, select, textarea {
+      font-family: inherit; color: inherit;
+    }
+    .hidden { display: none !important; }
+
+    /* Layout Shell */
+    .app-shell {
+      max-width: 520px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background: var(--bg);
+      transition: background-color 150ms ease;
+    }
+
+    /* Top App Bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+    .topbar-left { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .topbar-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .house-title {
+      margin: 0; font-size: 16px; font-weight: 800;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .sync-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 999px; border: none;
+      font-size: 11px; font-weight: 600; cursor: pointer;
+      background: var(--amber-bg); color: var(--amber-text);
+      width: fit-content;
+    }
+    .sync-pill.synced { background: var(--green-bg); color: var(--green-text); }
+    .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    .member-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 4px 10px 4px 5px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      cursor: pointer; font-size: 13px; font-weight: 700;
+      max-width: 170px;
+    }
+    .member-pill-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .avatar {
+      border-radius: 50%; color: #fff; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0; user-select: none;
+    }
+
+    /* Main Content */
+    .main-content {
+      flex: 1;
+      padding: 14px 14px 96px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .list-stack { display: flex; flex-direction: column; gap: 12px; }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+    .card-title { margin: 0 0 4px; font-size: 16px; font-weight: 800; }
+    .card-sub { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
+
+    /* Forms & Inputs */
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .input, .select, .textarea {
+      width: 100%; padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 14px; outline: none;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--primary); }
+    .row { display: flex; align-items: center; gap: 10px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 11px 16px; border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      transition: transform 100ms ease, opacity 150ms ease, background-color 150ms ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .btn-danger { background: var(--red-bg); color: var(--red-text); }
+    .btn-success { background: var(--green-bg); color: var(--green-text); }
+    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 10px; }
+    .btn-full { width: 100%; }
+
+    /* Segmented Tabs */
+    .segmented-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      padding: 4px; border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .segmented-tabs.three-way { grid-template-columns: repeat(3, 1fr); }
+    .seg-btn {
+      border: none; background: transparent; color: var(--text-muted);
+      padding: 9px 8px; border-radius: 10px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+    }
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Colour Swatches */
+    .swatch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .swatch-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      padding: 0; position: relative; transition: transform 120ms ease;
+    }
+    .swatch-btn.selected {
+      box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
+      transform: scale(1.06);
+    }
+    .color-picker-wrap {
+      width: 34px; height: 34px; border-radius: 50%; overflow: hidden;
+      border: 2px dashed var(--border); display: inline-flex; align-items: center; justify-content: center;
+      position: relative; cursor: pointer; background: var(--surface-2);
+    }
+    .color-picker-wrap input[type="color"] {
+      position: absolute; inset: -6px; width: 48px; height: 48px; border: none; padding: 0; cursor: pointer; opacity: 0;
+    }
+
+    /* Switch Toggle */
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      background: var(--surface-2); margin-bottom: 12px;
+    }
+    .toggle-row span { display: block; font-size: 13px; font-weight: 700; }
+    .toggle-row small { display: block; font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; cursor: pointer;
+      background: var(--border); border-radius: 999px; transition: 150ms;
+    }
+    .slider:before {
+      content: ""; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px;
+      background: #fff; border-radius: 50%; transition: 150ms;
+    }
+    .switch input:checked + .slider { background: var(--primary); }
+    .switch input:checked + .slider:before { transform: translateX(20px); }
+
+    /* Scoreboard */
+    .tug-bar {
+      height: 10px; border-radius: 999px; overflow: hidden;
+      display: flex; background: var(--surface-2); margin: 10px 0 6px;
+    }
+    .tug-seg { height: 100%; transition: width 300ms ease; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 700;
+    }
+    .badge-amber { background: var(--amber-bg); color: var(--amber-text); }
+    .badge-green { background: var(--green-bg); color: var(--green-text); }
+    .badge-red { background: var(--red-bg); color: var(--red-text); }
+    .badge-blue { background: var(--blue-bg); color: var(--blue-text); }
+    .badge-muted { background: var(--surface-2); color: var(--text-muted); }
+
+    /* Filter Chips */
+    .chip-scroll {
+      display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .chip-scroll::-webkit-scrollbar { display: none; }
+    .chip {
+      padding: 7px 12px; border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface); color: var(--text-muted);
+      font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
+    }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Chore Card */
+    .chore-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 13px 14px;
+      display: flex; align-items: center; gap: 12px;
+      box-shadow: var(--shadow);
+    }
+    .chore-icon {
+      width: 44px; height: 44px; border-radius: 14px;
+      background: var(--surface-2); display: flex; align-items: center; justify-content: center;
+      font-size: 22px; flex-shrink: 0;
+    }
+    .chore-body { flex: 1; min-width: 0; }
+    .chore-name { font-size: 15px; font-weight: 700; margin: 0 0 4px; }
+    .chore-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .pts-pill {
+      padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--primary-soft); color: var(--primary);
+      font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .assign-pill {
+      padding: 3px 8px; border-radius: 999px; border: none;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .complete-btn {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 2px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-size: 18px; font-weight: 800;
+      cursor: pointer; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+    .complete-btn:hover { background: var(--green-bg); color: var(--green-text); border-color: var(--green-text); }
+
+    /* Assign Chips in Modal */
+    .assign-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 11px; border-radius: 999px;
+      border: 1.5px solid var(--border); background: var(--surface-2);
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .assign-chip.selected {
+      border-color: var(--primary); background: var(--primary-soft); color: var(--primary);
+    }
+    .order-num {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--primary); color: #fff;
+      font-size: 10px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    /* FAB */
+    .fab {
+      position: fixed; right: max(18px, calc(50% - 242px)); bottom: 82px; z-index: 25;
+      width: 56px; height: 56px; border-radius: 18px; border: none;
+      background: var(--primary); color: #fff; font-size: 28px; font-weight: 600;
+      box-shadow: var(--shadow-lg); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 520px; z-index: 30;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    }
+    .nav-btn {
+      border: none; background: transparent; color: var(--text-muted);
+      padding: 6px 4px; border-radius: 12px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 11px; font-weight: 700; position: relative;
+    }
+    .nav-btn.active { color: var(--primary); background: var(--primary-soft); }
+    .nav-icon { font-size: 19px; line-height: 1; }
+    .nav-badge {
+      position: absolute; top: 3px; right: 16px;
+      min-width: 17px; height: 17px; padding: 0 4px;
+      border-radius: 999px; background: #EF4444; color: #fff;
+      font-size: 10px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(0, 0, 0, 0.55);
+      display: flex; align-items: flex-end; justify-content: center;
+      padding: 12px;
+    }
+    .modal-sheet {
+      width: 100%; max-width: 500px; max-height: 88vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 24px; padding: 18px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%);
+      z-index: 60; min-width: 240px; max-width: 92vw;
+      background: #1E293B; color: #F8FAFC;
+      padding: 11px 14px; border-radius: 14px;
+      box-shadow: var(--shadow-lg);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 13px; font-weight: 600;
+    }
+    .toast-undo {
+      border: none; background: #6366F1; color: #fff;
+      padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+
+    /* Notice Banner */
+    .notice-amber {
+      background: var(--amber-bg); color: var(--amber-text);
+      border: 1px solid var(--amber-border);
+      border-radius: var(--radius-sm); padding: 10px 12px;
+      font-size: 12px; font-weight: 600;
+    }
+
+    /* Stepper Row */
+    .stepper-row { display: flex; align-items: center; gap: 6px; }
+    .step-btn {
+      padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+
+    /* Shopping Item */
+    .shop-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 12px; border-radius: var(--radius-sm);
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .shop-item.done { opacity: 0.6; }
+    .shop-item.done .shop-name { text-decoration: line-through; }
+
+    /* Error Recovery */
+    .error-card {
+      margin: 40px 16px; padding: 20px; border-radius: 18px;
+      background: var(--surface); border: 2px solid var(--red-text);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="error-recovery" class="error-card hidden">
+    <h2 style="margin:0 0 8px;">Something went wrong</h2>
+    <p id="error-recovery-msg" style="font-size:13px; color:var(--text-muted); margin:0 0 16px;"></p>
+    <button id="error-reset-btn" type="button" class="btn btn-danger">Reset Local Data</button>
+  </div>
+
+  <div id="app-root" class="app-shell">
+    <!-- ==================== ONBOARDING VIEW ==================== -->
+    <div id="onboarding-view" class="main-content hidden" style="padding-top:24px; padding-bottom:32px;">
+      <div style="text-align:center; margin-bottom:6px;">
+        <div style="font-size:40px; margin-bottom:4px;">🏠</div>
+        <h1 style="margin:0; font-size:24px; font-weight:800;">Welcome to FlatMate</h1>
+        <p style="margin:4px 0 0; font-size:13px; color:var(--text-muted);">Gamified household chores & shared shopping</p>
+      </div>
+
+      <div class="segmented-tabs" id="onboard-mode-tabs">
+        <button type="button" class="seg-btn active" data-onboard-tab="create">Create Household</button>
+        <button type="button" class="seg-btn" data-onboard-tab="join">Join with Invite</button>
+      </div>
+
+      <!-- CREATE HOUSEHOLD FORM -->
+      <form id="create-household-form" class="card">
+        <div class="field">
+          <label for="create-house-name">Household Name</label>
+          <input id="create-house-name" class="input" type="text" placeholder="e.g. Maple Street Flat" required />
+        </div>
+        <div class="field">
+          <label for="create-user-name">Your Name</label>
+          <div class="row">
+            <div id="create-avatar-preview" class="avatar" style="width:40px; height:40px; font-size:14px; background:#4F46E5;">?</div>
+            <input id="create-user-name" class="input" type="text" placeholder="Enter your name" required />
+          </div>
+        </div>
+        <div class="field">
+          <label>Your Colour</label>
+          <div id="create-color-swatches" class="swatch-row"></div>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <span>Include 8 starter chores</span>
+            <small>Pre-fill common household tasks you can edit anytime</small>
+          </div>
+          <label class="switch"><input id="create-starter-chores" type="checkbox" checked /><span class="slider"></span></label>
+        </div>
+        <div class="field">
+          <label>Appearance</label>
+          <div id="create-theme-segmented" class="segmented-tabs three-way">
+            <button type="button" class="seg-btn" data-theme-mode="system">🖥️ System</button>
+            <button type="button" class="seg-btn" data-theme-mode="light">☀️ Light</button>
+            <button type="button" class="seg-btn" data-theme-mode="dark">🌙 Dark</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Create Household</button>
+      </form>
+
+      <!-- JOIN HOUSEHOLD FORM -->
+      <form id="join-household-form" class="card hidden">
+        <div class="field">
+          <label for="join-code-input">6-Character Invite Code</label>
+          <input id="join-code-input" class="input" type="text" maxlength="6" placeholder="e.g. A1B2C3" style="text-transform:uppercase; letter-spacing:0.15em; font-weight:800;" required />
+        </div>
+        <div class="field">
+          <label for="join-user-name">Your Name</label>
+          <div class="row">
+            <div id="join-avatar-preview" class="avatar" style="width:40px; height:40px; font-size:14px; background:#0D9488;">?</div>
+            <input id="join-user-name" class="input" type="text" placeholder="Enter your name" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="join-user-email">Your Email (Optional)</label>
+          <input id="join-user-email" class="input" type="email" placeholder="Auto-clears your pending invite" />
+        </div>
+        <div class="field">
+          <label>Your Colour</label>
+          <div id="join-color-swatches" class="swatch-row"></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Join Household</button>
+      </form>
+
+      <button id="cancel-onboard-btn" type="button" class="btn btn-secondary btn-full hidden">Back to Current Household</button>
+    </div>
+
+    <!-- ==================== MAIN APP VIEW ==================== -->
+    <div id="main-view" class="hidden" style="display:flex; flex-direction:column; flex:1;">
+      <!-- Top App Bar (NO theme toggle here) -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="top-house-name" class="house-title"></h1>
+          <button id="sync-pill" type="button" class="sync-pill" title="Tap to retry cloud sync">
+            <span class="sync-dot"></span><span id="sync-pill-text">Local Mode</span>
+          </button>
+        </div>
+        <div class="topbar-right">
+          <button id="active-member-pill" type="button" class="member-pill">
+            <div id="top-member-avatar" class="avatar" style="width:28px; height:28px; font-size:11px; background:#4F46E5;">?</div>
+            <span id="top-member-name" class="member-pill-name"></span>
+            <span id="top-admin-icon" class="hidden" title="Household Admin" style="font-size:12px;">🛡️</span>
+            <span style="font-size:10px; color:var(--text-muted);">▼</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- CHORES TAB -->
+        <section id="tab-chores" class="list-stack">
+          <div id="scoreboard-container"></div>
+          <div id="approvals-container"></div>
+          <div id="chore-filters" class="chip-scroll"></div>
+          <div id="chores-list" class="list-stack"></div>
+        </section>
+
+        <!-- SHOPPING TAB -->
+        <section id="tab-shopping" class="list-stack hidden">
+          <form id="shopping-add-form" class="card">
+            <div class="row" style="margin-bottom:10px;">
+              <input id="shop-item-name" class="input" type="text" placeholder="Add shopping item..." required />
+              <input id="shop-item-qty" class="input" type="text" placeholder="Qty" style="width:76px; flex-shrink:0;" />
+            </div>
+            <div class="row-between">
+              <select id="shop-item-cat" class="select" style="width:auto; flex:1;">
+                <option value="Produce">Produce</option>
+                <option value="Dairy">Dairy</option>
+                <option value="Pantry">Pantry</option>
+                <option value="Household">Household</option>
+                <option value="Other">Other</option>
+              </select>
+              <button type="submit" class="btn btn-primary">Add</button>
+            </div>
+          </form>
+          <div id="shopping-list-container" class="list-stack"></div>
+        </section>
+
+        <!-- HISTORY TAB -->
+        <section id="tab-history" class="list-stack hidden">
+          <div id="history-list-container" class="list-stack"></div>
+        </section>
+
+        <!-- SETTINGS TAB (Rendered dynamically by renderSettings() with Appearance card first) -->
+        <section id="tab-settings" class="list-stack hidden"></section>
+      </main>
+
+      <!-- Floating Action Button (Chores Tab) -->
+      <button id="fab-add-chore" type="button" class="fab" title="Add or suggest a chore">+</button>
+
+      <!-- Bottom Navigation -->
+      <nav class="bottom-nav">
+        <button type="button" class="nav-btn active" data-nav="chores">
+          <span class="nav-icon">✅</span><span>Chores</span>
+          <span id="nav-approvals-badge" class="nav-badge hidden">0</span>
+        </button>
+        <button type="button" class="nav-btn" data-nav="shopping">
+          <span class="nav-icon">🛒</span><span>Shopping</span>
+        </button>
+        <button type="button" class="nav-btn" data-nav="history">
+          <span class="nav-icon">📜</span><span>History</span>
+        </button>
+        <button type="button" class="nav-btn" data-nav="settings">
+          <span class="nav-icon">⚙️</span><span>Settings</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ==================== CHORE MODAL ==================== -->
+  <div id="chore-modal" class="modal-backdrop hidden">
+    <form id="chore-form" class="modal-sheet">
+      <div class="row-between" style="margin-bottom:12px;">
+        <h2 id="chore-modal-title" style="margin:0; font-size:18px; font-weight:800;">Add Chore</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="close-chore-modal">✕</button>
+      </div>
+      <div id="chore-approval-notice" class="notice-amber hidden" style="margin-bottom:12px;">
+        Your suggestion will be sent to a household admin for approval before taking effect.
+      </div>
+      <div class="field">
+        <label for="chore-name-input">Chore Name</label>
+        <input id="chore-name-input" class="input" type="text" placeholder="e.g. Empty dishwasher" required />
+      </div>
+      <div class="field">
+        <label>Points</label>
+        <div class="stepper-row">
+          <button type="button" class="step-btn" data-pts-delta="-5">-5</button>
+          <button type="button" class="step-btn" data-pts-delta="-1">-1</button>
+          <input id="chore-points-input" class="input" type="number" min="1" max="500" value="15" style="text-align:center; font-weight:800;" required />
+          <button type="button" class="step-btn" data-pts-delta="1">+1</button>
+          <button type="button" class="step-btn" data-pts-delta="5">+5</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Icon</label>
+        <div id="chore-icon-picker" class="swatch-row"></div>
+      </div>
+      <div class="field">
+        <label for="chore-freq-select">Frequency</label>
+        <select id="chore-freq-select" class="select">
+          <option value="Daily">Daily</option>
+          <option value="Weekly">Weekly</option>
+          <option value="Bi-weekly">Bi-weekly</option>
+          <option value="As Needed">As Needed</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Assign To (Tap 1 or more)</label>
+        <div id="chore-assign-chips" class="swatch-row"></div>
+      </div>
+      <div id="chore-rotate-wrap" class="toggle-row">
+        <div>
+          <span id="chore-rotate-label">Move to next person when completed</span>
+          <small id="chore-rotate-preview">Automatically rotates turn on completion</small>
+        </div>
+        <label class="switch"><input id="chore-rotate-toggle" type="checkbox" /><span class="slider"></span></label>
+      </div>
+      <div id="chore-turn-field" class="field hidden">
+        <label for="chore-turn-select">Starting / Current Turn</label>
+        <select id="chore-turn-select" class="select"></select>
+      </div>
+      <div class="row" style="margin-top:14px;">
+        <button id="delete-chore-btn" type="button" class="btn btn-danger hidden">Delete</button>
+        <button id="save-chore-btn" type="submit" class="btn btn-primary" style="flex:1;">Save Chore</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ==================== MEMBER SWITCHER MODAL ==================== -->
+  <div id="member-modal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="row-between" style="margin-bottom:12px;">
+        <h2 style="margin:0; font-size:18px; font-weight:800;">Household Members</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="close-member-modal">✕</button>
+      </div>
+      <div id="member-switcher-list" class="list-stack" style="margin-bottom:14px;"></div>
+      <div class="list-stack">
+        <button type="button" class="btn btn-primary btn-full" id="switcher-invite-btn">✉️ Invite via Email</button>
+        <button type="button" class="btn btn-secondary btn-full" id="switcher-test-join-btn">🧪 Test Invite Flow (Join as New Person)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== INVITE VIA EMAIL MODAL ==================== -->
+  <div id="invite-modal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="row-between" style="margin-bottom:10px;">
+        <h2 style="margin:0; font-size:18px; font-weight:800;">Invite Housemates</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="close-invite-modal">✕</button>
+      </div>
+      <div class="card" style="background:var(--surface-2); margin-bottom:12px; padding:12px;">
+        <div class="row-between">
+          <div>
+            <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Household Join Code</div>
+            <div id="invite-modal-code" style="font-size:22px; font-weight:800; letter-spacing:0.15em;"></div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="invite-copy-code-btn">Copy Code</button>
+        </div>
+      </div>
+      <form id="invite-email-form" style="margin-bottom:14px;">
+        <div class="field">
+          <label for="invite-emails-input">Email Address(es)</label>
+          <input id="invite-emails-input" class="input" type="text" placeholder="sam@example.com, jamie@example.com" required />
+        </div>
+        <div class="field">
+          <label for="invite-note-input">Personal Note (Optional)</label>
+          <input id="invite-note-input" class="input" type="text" placeholder="Join our FlatMate household!" />
+        </div>
+        <div class="row" style="flex-wrap:wrap;">
+          <button type="submit" class="btn btn-primary" style="flex:1;">Send Email Invite</button>
+          <button type="button" class="btn btn-secondary" id="invite-copy-msg-btn">Copy Message</button>
+          <button type="button" class="btn btn-secondary hidden" id="invite-native-share-btn">Share…</button>
+        </div>
+      </form>
+      <div id="invite-pending-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST ==================== -->
+  <div id="toast" class="toast hidden">
+    <span id="toast-msg"></span>
+    <button id="toast-undo-btn" type="button" class="toast-undo hidden">Undo</button>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        // ==================== SAFE STORAGE ====================
+        const memStore = {};
+        function safeGet(key) {
+          try { return window.localStorage.getItem(key); }
+          catch (_) { return Object.prototype.hasOwnProperty.call(memStore, key) ? memStore[key] : null; }
+        }
+        function safeSet(key, val) {
+          try { window.localStorage.setItem(key, val); }
+          catch (_) { memStore[key] = String(val); }
+        }
+        function safeRemove(key) {
+          try { window.localStorage.removeItem(key); }
+          catch (_) { delete memStore[key]; }
+        }
+
+        // ==================== CONSTANTS & HELPERS ====================
+        const $ = (id) => document.getElementById(id);
+        const ACCENT_COLORS = ['#4F46E5', '#0D9488', '#E11D48', '#D97706', '#7C3AED', '#059669', '#0284C7', '#EA580C'];
+        const CHORE_ICONS = ['🍽️', '🧹', '🗑️', '🧺', '🛁', '🪴', '🧽', '🛒', '🐕', '🪟', '🍳', '📦'];
+        const FREQ_FILTERS = ['All', 'My Turn', 'Daily', 'Weekly', 'Bi-weekly', 'As Needed'];
+        const STORAGE_HOUSE_KEY = 'flatmate_household_v3';
+        const STORAGE_ACTIVE_KEY = 'flatmate_active_member_v3';
+        const THEME_KEY = 'flatmate_theme';
+
+        function uid(prefix = 'id') {
+          return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+        }
+        function generateJoinCode() {
+          const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+          let out = '';
+          for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+          return out;
+        }
+        function escapeHtml(str) {
+          return String(str ?? '')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        function getInitials(name) {
+          const parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
+          if (!parts.length) return '?';
+          return parts.length === 1 ? parts[0].slice(0, 2).toUpperCase() : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        }
+        function formatTimeAgo(ts) {
+          const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+          if (diff < 60) return 'Just now';
+          if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+          if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+          return `${Math.floor(diff / 86400)}d ago`;
+        }
+        function copyText(text) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }
+        function buildStarterChores(creatorId) {
+          return [
+            { id: uid('ch'), name: 'Empty dishwasher', points: 15, icon: '🍽️', frequency: 'Daily', assignees: [creatorId], currentAssigneeId: creatorId, rotate: true },
+            { id: uid('ch'), name: 'Take out rubbish & recycling', points: 15, icon: '🗑️', frequency: 'Weekly', assignees: [creatorId], currentAssigneeId: creatorId, rotate: true },
+            { id: uid('ch'), name: 'Vacuum living areas', points: 25, icon: '🧹', frequency: 'Weekly', assignees: [], currentAssigneeId: null, rotate: false },
+            { id: uid('ch'), name: 'Clean bathroom & sink', points: 30, icon: '🛁', frequency: 'Weekly', assignees: [creatorId], currentAssigneeId: creatorId, rotate: true },
+            { id: uid('ch'), name: 'Wipe kitchen counters', points: 10, icon: '🧽', frequency: 'Daily', assignees: [], currentAssigneeId: null, rotate: false },
+            { id: uid('ch'), name: 'Do shared laundry / towels', points: 20, icon: '🧺', frequency: 'Weekly', assignees: [], currentAssigneeId: null, rotate: false },
+            { id: uid('ch'), name: 'Water houseplants', points: 10, icon: '🪴', frequency: 'Bi-weekly', assignees: [], currentAssigneeId: null, rotate: false },
+            { id: uid('ch'), name: 'Deep clean fridge', points: 35, icon: '📦', frequency: 'As Needed', assignees: [], currentAssigneeId: null, rotate: false }
+          ];
+        }
+
+        // ==================== THEME MANAGEMENT ====================
+        const darkMediaQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+        let themeMode = safeGet(THEME_KEY) || 'system';
+        if (!['system', 'light', 'dark'].includes(themeMode)) themeMode = 'system';
+
+        function isDarkEffective() {
+          return themeMode === 'dark' || (themeMode === 'system' && Boolean(darkMediaQuery && darkMediaQuery.matches));
+        }
+        function syncThemeControls() {
+          document.querySelectorAll('[data-theme-mode]').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.themeMode === themeMode);
+          });
+        }
+        function applyTheme(mode) {
+          if (mode && ['system', 'light', 'dark'].includes(mode)) {
+            themeMode = mode;
+            safeSet(THEME_KEY, themeMode);
+          }
+          const dark = isDarkEffective();
+          document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+          const meta = $('meta-theme-color');
+          if (meta) meta.setAttribute('content', dark ? '#111318' : '#F6F7FB');
+          syncThemeControls();
+        }
+        applyTheme(themeMode);
+        if (darkMediaQuery) {
+          const onMediaChange = () => { if (themeMode === 'system') applyTheme('system'); };
+          if (darkMediaQuery.addEventListener) darkMediaQuery.addEventListener('change', onMediaChange);
+          else if (darkMediaQuery.addListener) darkMediaQuery.addListener(onMediaChange);
+        }
+
+        // Document-level event delegation for ALL Appearance buttons (Household Creation + Settings)
+        document.addEventListener('click', (e) => {
+          const themeBtn = e.target.closest('[data-theme-mode]');
+          if (themeBtn) {
+            applyTheme(themeBtn.dataset.themeMode);
+          }
+        });
+
+        // ==================== APP STATE ====================
+        let household = null;
+        let activeMemberId = safeGet(STORAGE_ACTIVE_KEY) || null;
+        let currentTab = 'chores';
+        let activeFilter = 'All';
+        let purchasedExpanded = false;
+        let cloudConnected = false;
+        let firestoreDocRef = null;
+        let firestoreSetDoc = null;
+        let unsubscribeSnap = null;
+        let toastTimer = null;
+        let pendingUndoEntryId = null;
+
+        // Onboarding form state
+        let createColor = ACCENT_COLORS[0];
+        let joinColor = ACCENT_COLORS[1];
+
+        // Chore modal state
+        let editingChoreId = null;
+        let modalIcon = CHORE_ICONS[0];
+        let modalAssignees = [];
+
+        function normalizeHousehold(h) {
+          if (!h) return null;
+          h.members = Array.isArray(h.members) ? h.members : [];
+          h.chores = Array.isArray(h.chores) ? h.chores : [];
+          h.shopping = Array.isArray(h.shopping) ? h.shopping : [];
+          h.history = Array.isArray(h.history) ? h.history : [];
+          h.pendingInvites = Array.isArray(h.pendingInvites) ? h.pendingInvites : [];
+          h.pendingApprovals = Array.isArray(h.pendingApprovals) ? h.pendingApprovals : [];
+          if (h.members.length > 0 && !h.members.some((m) => m.isAdmin)) {
+            h.members[0].isAdmin = true;
+          }
+          h.chores.forEach((c) => {
+            if (!Array.isArray(c.assignees)) c.assignees = c.assignedTo ? [c.assignedTo] : [];
+            if (c.currentAssigneeId === undefined) c.currentAssigneeId = c.assignees[0] || null;
+          });
+          return h;
+        }
+
+        function loadLocalHousehold() {
+          try {
+            const raw = safeGet(STORAGE_HOUSE_KEY);
+            if (!raw) return null;
+            return normalizeHousehold(JSON.parse(raw));
+          } catch (_) {
+            return null;
+          }
+        }
+
+        function saveHousehold(pushCloud = true) {
+          if (!household) return;
+          household.updatedAt = Date.now();
+          safeSet(STORAGE_HOUSE_KEY, JSON.stringify(household));
+          if (activeMemberId) safeSet(STORAGE_ACTIVE_KEY, activeMemberId);
+          if (pushCloud && cloudConnected && firestoreDocRef && firestoreSetDoc) {
+            firestoreSetDoc(firestoreDocRef, household).catch(() => {});
+          }
+        }
+
+        function getActiveMember() {
+          if (!household || !household.members.length) return null;
+          let m = household.members.find((x) => x.id === activeMemberId);
+          if (!m) {
+            m = household.members[0];
+            activeMemberId = m.id;
+            safeSet(STORAGE_ACTIVE_KEY, activeMemberId);
+          }
+          return m;
+        }
+        function getMemberById(id) {
+          return household ? household.members.find((m) => m.id === id) || null : null;
+        }
+        function isActiveAdmin() {
+          const m = getActiveMember();
+          return Boolean(m && m.isAdmin);
+        }
+
+        // ==================== TOAST ====================
+        function hideToast() {
+          $('toast').classList.add('hidden');
+          $('toast-undo-btn').classList.add('hidden');
+          pendingUndoEntryId = null;
+          if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+        }
+        function showToast(msg, undoEntryId = null) {
+          hideToast();
+          $('toast-msg').textContent = msg;
+          if (undoEntryId) {
+            pendingUndoEntryId = undoEntryId;
+            $('toast-undo-btn').classList.remove('hidden');
+          }
+          $('toast').classList.remove('hidden');
+          toastTimer = setTimeout(hideToast, undoEntryId ? 5000 : 2800);
+        }
+        $('toast-undo-btn').addEventListener('click', () => {
+          if (pendingUndoEntryId) {
+            const id = pendingUndoEntryId;
+            hideToast();
+            undoHistoryEntry(id);
+          }
+        });
+
+        // ==================== SWATCH RENDERER ====================
+        function renderColorSwatches(container, selectedColor, onSelect) {
+          container.innerHTML = ACCENT_COLORS.map((hex) => `
+            <button type="button" class="swatch-btn ${selectedColor.toLowerCase() === hex.toLowerCase() ? 'selected' : ''}" data-swatch-hex="${hex}" style="background:${hex};" aria-label="Select colour ${hex}">
+              ${selectedColor.toLowerCase() === hex.toLowerCase() ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}
+            </button>
+          `).join('') + `
+            <label class="color-picker-wrap" title="Custom colour">
+              <span style="font-size:14px;">🎨</span>
+              <input type="color" value="${escapeHtml(selectedColor)}" />
+            </label>
+          `;
+          container.querySelectorAll('[data-swatch-hex]').forEach((btn) => {
+            btn.addEventListener('click', () => onSelect(btn.dataset.swatchHex));
+          });
+          const picker = container.querySelector('input[type="color"]');
+          if (picker) picker.addEventListener('input', (e) => onSelect(e.target.value));
+        }
+
+        // ==================== BACKGROUND FIREBASE SYNC ====================
+        function updateSyncPill() {
+          const pill = $('sync-pill');
+          const txt = $('sync-pill-text');
+          if (!pill || !txt) return;
+          pill.classList.toggle('synced', cloudConnected);
+          txt.textContent = cloudConnected ? 'Cloud Synced' : 'Local Mode';
+        }
+
+        async function initCloudSync(joinCode) {
+          cloudConnected = false;
+          updateSyncPill();
+          if (unsubscribeSnap) { try { unsubscribeSnap(); } catch (_) {} unsubscribeSnap = null; }
+          if (typeof __firebase_config === 'undefined' || !__firebase_config) return;
+
+          const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000));
+          try {
+            await Promise.race([timeoutPromise, (async () => {
+              const cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+              const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+              const [{ initializeApp, getApps }, { getAuth, signInWithCustomToken, signInAnonymously }, { getFirestore, doc, setDoc, onSnapshot }] = await Promise.all([
+                import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+                import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+                import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+              ]);
+              const app = getApps().length ? getApps()[0] : initializeApp(cfg);
+              const auth = getAuth(app);
+              if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+              } else {
+                await signInAnonymously(auth);
+              }
+              const db = getFirestore(app);
+              firestoreDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'flatmate_households', joinCode);
+              firestoreSetDoc = setDoc;
+              cloudConnected = true;
+              updateSyncPill();
+
+              if (household) {
+                setDoc(firestoreDocRef, household, { merge: true }).catch(() => {});
+              }
+              unsubscribeSnap = onSnapshot(firestoreDocRef, (snap) => {
+                if (snap.exists()) {
+                  const remote = normalizeHousehold(snap.data());
+                  if (!household || (remote.updatedAt || 0) > (household.updatedAt || 0)) {
+                    household = remote;
+                    safeSet(STORAGE_HOUSE_KEY, JSON.stringify(household));
+                    renderAll();
+                  }
+                }
+              }, () => {
+                cloudConnected = false;
+                updateSyncPill();
+              });
+            })()]);
+          } catch (_) {
+            cloudConnected = false;
+            updateSyncPill();
+          }
+        }
+
+        // ==================== RENDERING ====================
+        function renderTopBar() {
+          const me = getActiveMember();
+          if (!household || !me) return;
+          $('top-house-name').textContent = household.name;
+          $('top-member-name').textContent = me.name;
+          const av = $('top-member-avatar');
+          av.textContent = getInitials(me.name);
+          av.style.background = me.color;
+          $('top-admin-icon').classList.toggle('hidden', !me.isAdmin);
+          updateSyncPill();
+
+          // Admin pending approvals nav badge
+          const badge = $('nav-approvals-badge');
+          const count = household.pendingApprovals.length;
+          if (me.isAdmin && count > 0) {
+            badge.textContent = count;
+            badge.classList.remove('hidden');
+          } else {
+            badge.classList.add('hidden');
+          }
+        }
+
+        function renderScoreboard() {
+          const el = $('scoreboard-container');
+          if (!household) return;
+          const members = household.members;
+
+          if (members.length === 1) {
+            const m = members[0];
+            el.innerHTML = `
+              <div class="card">
+                <div class="row-between">
+                  <div class="row">
+                    <div class="avatar" style="width:44px; height:44px; font-size:15px; background:${escapeHtml(m.color)};">${escapeHtml(getInitials(m.name))}</div>
+                    <div>
+                      <div style="font-size:15px; font-weight:800;">${escapeHtml(m.name)}</div>
+                      <div style="font-size:12px; color:var(--text-muted);">${m.points || 0} pts earned</div>
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" id="score-invite-btn">+ Invite</button>
+                </div>
+              </div>
+            `;
+          } else if (members.length === 2) {
+            const [a, b] = members;
+            const total = Math.max(1, (a.points || 0) + (b.points || 0));
+            const pctA = Math.round(((a.points || 0) / total) * 100);
+            const pctB = 100 - pctA;
+            const leader = (a.points || 0) === (b.points || 0) ? 'Tied!' : ((a.points || 0) > (b.points || 0) ? `${a.name} leads 👑` : `${b.name} leads 👑`);
+            el.innerHTML = `
+              <div class="card">
+                <div class="row-between" style="margin-bottom:8px;">
+                  <span class="badge badge-blue">${escapeHtml(leader)}</span>
+                  <button type="button" class="btn btn-secondary btn-sm" id="score-invite-btn">+ Invite</button>
+                </div>
+                <div class="row-between">
+                  <div class="row">
+                    <div class="avatar" style="width:34px; height:34px; font-size:12px; background:${escapeHtml(a.color)};">${escapeHtml(getInitials(a.name))}</div>
+                    <div><div style="font-size:13px; font-weight:800;">${escapeHtml(a.name)}</div><div style="font-size:12px; color:var(--text-muted);">${a.points || 0} pts</div></div>
+                  </div>
+                  <div class="row" style="text-align:right;">
+                    <div><div style="font-size:13px; font-weight:800;">${escapeHtml(b.name)}</div><div style="font-size:12px; color:var(--text-muted);">${b.points || 0} pts</div></div>
+                    <div class="avatar" style="width:34px; height:34px; font-size:12px; background:${escapeHtml(b.color)};">${escapeHtml(getInitials(b.name))}</div>
+                  </div>
+                </div>
+                <div class="tug-bar">
+                  <div class="tug-seg" style="width:${pctA}%; background:${escapeHtml(a.color)};"></div>
+                  <div class="tug-seg" style="width:${pctB}%; background:${escapeHtml(b.color)};"></div>
+                </div>
+              </div>
+            `;
+          } else {
+            const ranked = [...members].sort((x, y) => (y.points || 0) - (x.points || 0));
+            const maxPts = Math.max(1, ranked[0].points || 1);
+            el.innerHTML = `
+              <div class="card">
+                <div class="row-between" style="margin-bottom:10px;">
+                  <span style="font-size:14px; font-weight:800;">🏆 Leaderboard (${members.length})</span>
+                  <button type="button" class="btn btn-secondary btn-sm" id="score-invite-btn">+ Invite</button>
+                </div>
+                <div class="list-stack" style="gap:8px;">
+                  ${ranked.map((m, idx) => `
+                    <div>
+                      <div class="row-between" style="margin-bottom:4px;">
+                        <div class="row" style="gap:8px;">
+                          <span style="font-size:12px; font-weight:800; color:var(--text-muted); width:16px;">#${idx + 1}</span>
+                          <div class="avatar" style="width:26px; height:26px; font-size:10px; background:${escapeHtml(m.color)};">${escapeHtml(getInitials(m.name))}</div>
+                          <span style="font-size:13px; font-weight:700;">${escapeHtml(m.name)}</span>
+                        </div>
+                        <span style="font-size:13px; font-weight:800;">${m.points || 0} pts</span>
+                      </div>
+                      <div style="height:6px; border-radius:999px; background:var(--surface-2); overflow:hidden;">
+                        <div style="height:100%; width:${Math.round(((m.points || 0) / maxPts) * 100)}%; background:${escapeHtml(m.color)};"></div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }
+          const invBtn = $('score-invite-btn');
+          if (invBtn) invBtn.addEventListener('click', openInviteModal);
+        }
+
+        function renderApprovals() {
+          const el = $('approvals-container');
+          const me = getActiveMember();
+          if (!household || !me) { el.innerHTML = ''; return; }
+
+          if (me.isAdmin) {
+            const reqs = household.pendingApprovals;
+            if (!reqs.length) { el.innerHTML = ''; return; }
+            el.innerHTML = `
+              <div class="card" style="border-color:var(--amber-border);">
+                <div class="row-between" style="margin-bottom:10px;">
+                  <span style="font-size:14px; font-weight:800;">⏳ Pending Approvals (${reqs.length})</span>
+                  <span class="badge badge-amber">Admin Review</span>
+                </div>
+                <div class="list-stack" style="gap:10px;">
+                  ${reqs.map((r) => {
+                    const requester = getMemberById(r.requestedBy);
+                    const diffs = [];
+                    if (r.type === 'edit') {
+                      const orig = household.chores.find((c) => c.id === r.targetChoreId);
+                      if (orig) {
+                        if (orig.name !== r.payload.name) diffs.push(`Name: ${orig.name} → ${r.payload.name}`);
+                        if (orig.points !== r.payload.points) diffs.push(`Points: +${orig.points} → +${r.payload.points}`);
+                        if (orig.frequency !== r.payload.frequency) diffs.push(`Freq: ${orig.frequency} → ${r.payload.frequency}`);
+                        if (Boolean(orig.rotate) !== Boolean(r.payload.rotate)) diffs.push(`Rotation: ${orig.rotate ? 'On' : 'Off'} → ${r.payload.rotate ? 'On' : 'Off'}`);
+                      }
+                    }
+                    return `
+                      <div style="padding:10px; border-radius:12px; background:var(--surface-2);">
+                        <div class="row-between" style="margin-bottom:6px;">
+                          <span class="badge ${r.type === 'create' ? 'badge-blue' : 'badge-amber'}">${r.type === 'create' ? 'NEW CHORE' : 'EDIT CHORE'}</span>
+                          <span style="font-size:11px; color:var(--text-muted);">by ${escapeHtml(requester ? requester.name : 'Member')}</span>
+                        </div>
+                        <div style="font-size:14px; font-weight:700; margin-bottom:6px;">${escapeHtml(r.payload.icon)} ${escapeHtml(r.payload.name)} (+${r.payload.points} pts)</div>
+                        ${diffs.length ? `<div class="chore-meta" style="margin-bottom:8px;">${diffs.map((d) => `<span class="badge badge-muted">${escapeHtml(d)}</span>`).join('')}</div>` : ''}
+                        <div class="row">
+                          <button type="button" class="btn btn-success btn-sm" style="flex:1;" data-approve-id="${r.id}">Approve</button>
+                          <button type="button" class="btn btn-danger btn-sm" style="flex:1;" data-decline-id="${r.id}">Decline</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+            el.querySelectorAll('[data-approve-id]').forEach((b) => b.addEventListener('click', () => handleApproval(b.dataset.approveId, true)));
+            el.querySelectorAll('[data-decline-id]').forEach((b) => b.addEventListener('click', () => handleApproval(b.dataset.declineId, false)));
+          } else {
+            const mine = household.pendingApprovals.filter((r) => r.requestedBy === me.id);
+            if (!mine.length) { el.innerHTML = ''; return; }
+            el.innerHTML = `
+              <div class="card" style="border-color:var(--amber-border);">
+                <div class="row-between" style="margin-bottom:8px;">
+                  <span style="font-size:14px; font-weight:800;">Your Pending Requests (${mine.length})</span>
+                  <span class="badge badge-amber">Pending Approval</span>
+                </div>
+                <div class="list-stack" style="gap:8px;">
+                  ${mine.map((r) => `
+                    <div class="row-between" style="padding:8px 10px; border-radius:10px; background:var(--surface-2);">
+                      <div style="font-size:13px; font-weight:700;">${escapeHtml(r.payload.icon)} ${escapeHtml(r.payload.name)} (+${r.payload.points} pts)</div>
+                      <button type="button" class="btn btn-secondary btn-sm" data-withdraw-id="${r.id}">Withdraw</button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+            el.querySelectorAll('[data-withdraw-id]').forEach((b) => b.addEventListener('click', () => {
+              household.pendingApprovals = household.pendingApprovals.filter((r) => r.id !== b.dataset.withdrawId);
+              saveHousehold();
+              renderAll();
+              showToast('Request withdrawn');
+            }));
+          }
+        }
+
+        function handleApproval(reqId, approved) {
+          if (!isActiveAdmin()) return;
+          const idx = household.pendingApprovals.findIndex((r) => r.id === reqId);
+          if (idx === -1) return;
+          const req = household.pendingApprovals[idx];
+          household.pendingApprovals.splice(idx, 1);
+
+          if (approved) {
+            if (req.type === 'create') {
+              household.chores.push({ id: uid('ch'), ...req.payload });
+              showToast(`Approved "${req.payload.name}"`);
+            } else if (req.type === 'edit') {
+              const target = household.chores.find((c) => c.id === req.targetChoreId);
+              if (target) Object.assign(target, req.payload);
+              showToast(`Updated "${req.payload.name}"`);
+            }
+          } else {
+            showToast(`Declined "${req.payload.name}"`);
+          }
+          saveHousehold();
+          renderAll();
+        }
+
+        function renderChores() {
+          const me = getActiveMember();
+          if (!household || !me) return;
+
+          // Filters
+          const filtersEl = $('chore-filters');
+          filtersEl.innerHTML = FREQ_FILTERS.map((f) => `
+            <button type="button" class="chip ${activeFilter === f ? 'active' : ''}" data-filter="${f}">${f}</button>
+          `).join('');
+          filtersEl.querySelectorAll('[data-filter]').forEach((btn) => {
+            btn.addEventListener('click', () => { activeFilter = btn.dataset.filter; renderChores(); });
+          });
+
+          // Filter chores
+          const filtered = household.chores.filter((c) => {
+            if (activeFilter === 'All') return true;
+            if (activeFilter === 'My Turn') {
+              if (!c.assignees.length) return false;
+              if (c.rotate) return c.currentAssigneeId === me.id;
+              return c.assignees.includes(me.id);
+            }
+            return c.frequency === activeFilter;
+          });
+
+          const listEl = $('chores-list');
+          if (!filtered.length) {
+            listEl.innerHTML = `<div class="card" style="text-align:center; color:var(--text-muted); font-size:13px;">No chores match "${escapeHtml(activeFilter)}".</div>`;
+            return;
+          }
+
+          listEl.innerHTML = filtered.map((c) => {
+            let assignHtml = `<button type="button" class="assign-pill badge-muted" data-edit-chore="${c.id}">Anyone</button>`;
+            if (c.assignees.length > 0) {
+              if (c.rotate) {
+                const cur = getMemberById(c.currentAssigneeId) || getMemberById(c.assignees[0]);
+                const isMine = cur && cur.id === me.id;
+                const label = isMine ? 'Your turn' : `${cur ? cur.name : 'Member'}'s turn`;
+                const bg = cur ? cur.color : '#4F46E5';
+                const poolLabel = c.assignees.length > 1
+                  ? (c.assignees.length === 2
+                    ? `↻ ${c.assignees.map((id) => getMemberById(id)?.name || '?').join(' → ')}`
+                    : `↻ ${c.assignees.length} of ${household.members.length}`)
+                  : '↻ Rotates';
+                assignHtml = `
+                  <button type="button" class="assign-pill" data-edit-chore="${c.id}" style="background:${escapeHtml(bg)}; color:#fff;">${escapeHtml(label)}</button>
+                  <span class="badge badge-muted">${escapeHtml(poolLabel)}</span>
+                `;
+              } else if (c.assignees.length === 1) {
+                const cur = getMemberById(c.assignees[0]);
+                const isMine = cur && cur.id === me.id;
+                assignHtml = `<button type="button" class="assign-pill" data-edit-chore="${c.id}" style="background:${escapeHtml(cur ? cur.color : '#4F46E5')}; color:#fff;">${isMine ? 'Your turn' : escapeHtml(cur ? cur.name : 'Member')}</button>`;
+              } else {
+                const names = c.assignees.map((id) => getMemberById(id)?.name || '?').join(', ');
+                assignHtml = `<button type="button" class="assign-pill badge-blue" data-edit-chore="${c.id}">Shared: ${escapeHtml(names)}</button>`;
+              }
+            }
+
+            return `
+              <div class="chore-card">
+                <div class="chore-icon">${escapeHtml(c.icon || '✅')}</div>
+                <div class="chore-body">
+                  <div class="chore-name">${escapeHtml(c.name)}</div>
+                  <div class="chore-meta">
+                    <button type="button" class="pts-pill" data-edit-chore="${c.id}">+${c.points} pts ✎</button>
+                    <span class="badge badge-muted">${escapeHtml(c.frequency)}</span>
+                    ${assignHtml}
+                  </div>
+                </div>
+                <button type="button" class="complete-btn" data-complete-chore="${c.id}" title="Complete chore">✓</button>
+              </div>
+            `;
+          }).join('');
+
+          listEl.querySelectorAll('[data-edit-chore]').forEach((b) => {
+            b.addEventListener('click', () => openChoreModal(b.dataset.editChore));
+          });
+          listEl.querySelectorAll('[data-complete-chore]').forEach((b) => {
+            b.addEventListener('click', () => completeChore(b.dataset.completeChore));
+          });
+        }
+
+        function completeChore(choreId) {
+          const me = getActiveMember();
+          const chore = household.chores.find((c) => c.id === choreId);
+          if (!me || !chore) return;
+
+          me.points = (me.points || 0) + Number(chore.points || 0);
+          const prevAssigneeId = chore.currentAssigneeId || null;
+          let nextAssigneeId = prevAssigneeId;
+          let nextMemberName = null;
+
+          if (chore.rotate) {
+            const pool = chore.assignees.length >= 2
+              ? chore.assignees.filter((id) => getMemberById(id))
+              : household.members.map((m) => m.id);
+            if (pool.length > 1) {
+              const curIdx = pool.indexOf(prevAssigneeId);
+              nextAssigneeId = pool[(curIdx + 1) % pool.length];
+              chore.currentAssigneeId = nextAssigneeId;
+              const nm = getMemberById(nextAssigneeId);
+              if (nm) nextMemberName = nm.name;
+            }
+          }
+
+          const entry = {
+            id: uid('hist'),
+            choreId: chore.id,
+            choreName: chore.name,
+            choreIcon: chore.icon || '✅',
+            points: Number(chore.points || 0),
+            memberId: me.id,
+            memberName: me.name,
+            memberColor: me.color,
+            timestamp: Date.now(),
+            prevAssigneeId,
+            nextAssigneeId,
+            rotatedToName: nextMemberName
+          };
+          household.history.unshift(entry);
+          if (household.history.length > 100) household.history.pop();
+
+          saveHousehold();
+          renderAll();
+          const msg = nextMemberName
+            ? `+${chore.points} pts • Next up: ${nextMemberName} ↻`
+            : `+${chore.points} pts for ${chore.name}!`;
+          showToast(msg, entry.id);
+        }
+
+        function undoHistoryEntry(entryId) {
+          const me = getActiveMember();
+          const idx = household.history.findIndex((h) => h.id === entryId);
+          if (!me || idx === -1) return;
+          const entry = household.history[idx];
+
+          // Strict owner-only undo guard
+          if (entry.memberId !== me.id) {
+            showToast(`Only ${entry.memberName} can undo this chore`);
+            return;
+          }
+
+          const owner = getMemberById(entry.memberId);
+          if (owner) owner.points = Math.max(0, (owner.points || 0) - Number(entry.points || 0));
+
+          const chore = household.chores.find((c) => c.id === entry.choreId);
+          if (chore && entry.prevAssigneeId !== undefined) {
+            chore.currentAssigneeId = entry.prevAssigneeId;
+          }
+
+          household.history.splice(idx, 1);
+          saveHousehold();
+          renderAll();
+          showToast(`Undid "${entry.choreName}" (-${entry.points} pts)`);
+        }
+
+        function renderShopping() {
+          const el = $('shopping-list-container');
+          if (!household) return;
+          const active = household.shopping.filter((i) => !i.done);
+          const purchased = household.shopping.filter((i) => i.done);
+
+          let html = '';
+          if (!active.length) {
+            html += `<div class="card" style="text-align:center; color:var(--text-muted); font-size:13px;">Your shopping list is empty. Add items above!</div>`;
+          } else {
+            html += active.map((i) => `
+              <div class="shop-item">
+                <input type="checkbox" data-toggle-shop="${i.id}" style="width:20px; height:20px; cursor:pointer;" />
+                <div style="flex:1; min-width:0;">
+                  <div class="shop-name" style="font-size:14px; font-weight:700;">${escapeHtml(i.name)} ${i.qty ? `<span style="color:var(--text-muted); font-weight:600;">(${escapeHtml(i.qty)})</span>` : ''}</div>
+                  <span class="badge badge-muted" style="margin-top:3px;">${escapeHtml(i.category || 'Other')}</span>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" data-del-shop="${i.id}">✕</button>
+              </div>
+            `).join('');
+          }
+
+          if (purchased.length) {
+            html += `
+              <div class="card" style="padding:12px 14px;">
+                <div class="row-between">
+                  <button type="button" class="btn btn-secondary btn-sm" id="toggle-purchased-btn">
+                    ${purchasedExpanded ? '▼' : '▶'} Purchased (${purchased.length})
+                  </button>
+                  <button type="button" class="btn btn-danger btn-sm" id="clear-purchased-btn">Clear Purchased</button>
+                </div>
+                ${purchasedExpanded ? `
+                  <div class="list-stack" style="margin-top:10px; gap:8px;">
+                    ${purchased.map((i) => `
+                      <div class="shop-item done">
+                        <input type="checkbox" checked data-toggle-shop="${i.id}" style="width:20px; height:20px; cursor:pointer;" />
+                        <div style="flex:1;" class="shop-name">${escapeHtml(i.name)} ${i.qty ? `(${escapeHtml(i.qty)})` : ''}</div>
+                        <button type="button" class="btn btn-secondary btn-sm" data-del-shop="${i.id}">✕</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }
+
+          el.innerHTML = html;
+          el.querySelectorAll('[data-toggle-shop]').forEach((cb) => cb.addEventListener('change', () => {
+            const item = household.shopping.find((x) => x.id === cb.dataset.toggleShop);
+            if (item) { item.done = !item.done; saveHousehold(); renderShopping(); }
+          }));
+          el.querySelectorAll('[data-del-shop]').forEach((b) => b.addEventListener('click', () => {
+            household.shopping = household.shopping.filter((x) => x.id !== b.dataset.delShop);
+            saveHousehold(); renderShopping();
+          }));
+          const tp = $('toggle-purchased-btn');
+          if (tp) tp.addEventListener('click', () => { purchasedExpanded = !purchasedExpanded; renderShopping(); });
+          const cp = $('clear-purchased-btn');
+          if (cp) cp.addEventListener('click', () => {
+            household.shopping = household.shopping.filter((x) => !x.done);
+            saveHousehold(); renderShopping(); showToast('Cleared purchased items');
+          });
+        }
+
+        function renderHistory() {
+          const el = $('history-list-container');
+          const me = getActiveMember();
+          if (!household || !me) return;
+          if (!household.history.length) {
+            el.innerHTML = `<div class="card" style="text-align:center; color:var(--text-muted); font-size:13px;">No completed chores yet. Tap ✓ on a chore to earn points!</div>`;
+            return;
+          }
+          el.innerHTML = household.history.map((h) => {
+            const isOwner = h.memberId === me.id;
+            return `
+              <div class="card" style="padding:12px 14px;">
+                <div class="row-between">
+                  <div class="row" style="min-width:0;">
+                    <div class="avatar" style="width:36px; height:36px; font-size:12px; background:${escapeHtml(h.memberColor || '#4F46E5')};">${escapeHtml(getInitials(h.memberName))}</div>
+                    <div style="min-width:0;">
+                      <div style="font-size:14px; font-weight:700;">${escapeHtml(h.choreIcon)} ${escapeHtml(h.choreName)}</div>
+                      <div style="font-size:12px; color:var(--text-muted);">
+                        ${escapeHtml(h.memberName)} • +${h.points} pts • ${formatTimeAgo(h.timestamp)}
+                        ${h.rotatedToName ? ` • ↻ Passed to ${escapeHtml(h.rotatedToName)}` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  ${isOwner ? `<button type="button" class="btn btn-secondary btn-sm" data-undo-hist="${h.id}">Undo</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+          el.querySelectorAll('[data-undo-hist]').forEach((b) => {
+            b.addEventListener('click', () => undoHistoryEntry(b.dataset.undoHist));
+          });
+        }
+
+        // ==================== SETTINGS TAB (APPEARANCE CARD ALWAYS FIRST) ====================
+        function renderSettings() {
+          const container = $('tab-settings');
+          const me = getActiveMember();
+          if (!container || !household || !me) return;
+          const adminCount = household.members.filter((m) => m.isAdmin).length;
+
+          container.innerHTML = `
+            <!-- 1. APPEARANCE CARD (ALWAYS RENDERED FIRST) -->
+            <div class="card" id="settings-appearance-card">
+              <h2 class="card-title">Appearance</h2>
+              <p class="card-sub">Choose how FlatMate looks on this device</p>
+              <div id="theme-segmented" class="segmented-tabs three-way">
+                <button type="button" class="seg-btn ${themeMode === 'system' ? 'active' : ''}" data-theme-mode="system">🖥️ System</button>
+                <button type="button" class="seg-btn ${themeMode === 'light' ? 'active' : ''}" data-theme-mode="light">☀️ Light</button>
+                <button type="button" class="seg-btn ${themeMode === 'dark' ? 'active' : ''}" data-theme-mode="dark">🌙 Dark</button>
+              </div>
+            </div>
+
+            <!-- 2. YOUR PROFILE CARD -->
+            <form id="settings-profile-form" class="card">
+              <h2 class="card-title">Your Profile</h2>
+              <p class="card-sub">Update your display name and accent colour</p>
+              <div class="field">
+                <label for="settings-name-input">Your Name</label>
+                <div class="row">
+                  <div id="settings-avatar-preview" class="avatar" style="width:40px; height:40px; font-size:14px; background:${escapeHtml(me.color)};">${escapeHtml(getInitials(me.name))}</div>
+                  <input id="settings-name-input" class="input" type="text" value="${escapeHtml(me.name)}" required />
+                </div>
+              </div>
+              <div class="field">
+                <label>Your Colour</label>
+                <div id="settings-color-swatches" class="swatch-row"></div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-full">Save Profile</button>
+            </form>
+
+            <!-- 3. HOUSEHOLD & INVITES CARD -->
+            <div class="card">
+              <h2 class="card-title">Household & Invites</h2>
+              <p class="card-sub">Share your join code or invite housemates via email</p>
+              <div class="row-between" style="padding:10px 12px; border-radius:12px; background:var(--surface-2); margin-bottom:12px;">
+                <div>
+                  <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Join Code</div>
+                  <div style="font-size:20px; font-weight:800; letter-spacing:0.15em;">${escapeHtml(household.joinCode)}</div>
+                </div>
+                <div class="row" style="gap:6px;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="settings-copy-code">Copy</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="settings-invite-btn">✉️ Invite</button>
+                </div>
+              </div>
+
+              ${household.pendingInvites.length ? `
+                <div style="margin-bottom:12px;">
+                  <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase;">Pending Email Invites (${household.pendingInvites.length})</div>
+                  <div class="list-stack" style="gap:6px;">
+                    ${household.pendingInvites.map((inv) => `
+                      <div class="row-between" style="padding:8px 10px; border-radius:10px; background:var(--surface-2); font-size:12px;">
+                        <span style="font-weight:600; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(inv.email)}</span>
+                        <button type="button" class="btn btn-secondary btn-sm" data-rem-inv="${escapeHtml(inv.email)}">Remove</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:8px; text-transform:uppercase;">Members (${household.members.length})</div>
+              <div class="list-stack" style="gap:8px;">
+                ${household.members.map((m) => {
+                  const isLastAdmin = m.isAdmin && adminCount <= 1;
+                  return `
+                    <div class="row-between" style="padding:9px 10px; border-radius:12px; background:var(--surface-2);">
+                      <div class="row" style="gap:9px; min-width:0;">
+                        <div class="avatar" style="width:32px; height:32px; font-size:11px; background:${escapeHtml(m.color)};">${escapeHtml(getInitials(m.name))}</div>
+                        <div style="min-width:0;">
+                          <div style="font-size:13px; font-weight:700;">${escapeHtml(m.name)} ${m.id === me.id ? '<span style="color:var(--text-muted);">(You)</span>' : ''}</div>
+                          <span class="badge ${m.isAdmin ? 'badge-blue' : 'badge-muted'}">${m.isAdmin ? '🛡️ Admin' : 'Member'}</span>
+                        </div>
+                      </div>
+                      ${me.isAdmin ? (
+                        isLastAdmin
+                          ? `<span class="badge badge-muted">Admin (Required)</span>`
+                          : `<button type="button" class="btn btn-secondary btn-sm" data-toggle-admin="${m.id}">${m.isAdmin ? 'Remove Admin' : 'Make Admin'}</button>`
+                      ) : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- 4. HOUSEHOLD ACTIONS CARD -->
+            <div class="card">
+              <h2 class="card-title">Household Actions</h2>
+              <p class="card-sub">Manage scores or switch households</p>
+              <div class="list-stack" style="gap:8px;">
+                ${me.isAdmin ? `<button type="button" class="btn btn-danger btn-full" id="settings-reset-scores">Reset All Scores to 0</button>` : ''}
+                <button type="button" class="btn btn-secondary btn-full" id="settings-new-house">Create / Join Another Household</button>
+              </div>
+            </div>
+          `;
+
+          // Bind Settings Profile swatches & form
+          renderColorSwatches($('settings-color-swatches'), me.color, (hex) => {
+            me.color = hex;
+            saveHousehold();
+            renderAll();
+          });
+          $('settings-name-input').addEventListener('input', (e) => {
+            $('settings-avatar-preview').textContent = getInitials(e.target.value);
+          });
+          $('settings-profile-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newName = $('settings-name-input').value.trim();
+            if (!newName) return;
+            me.name = newName;
+            saveHousehold();
+            renderAll();
+            showToast('Profile updated');
+          });
+
+          // Bind Household & Invites controls
+          $('settings-copy-code').addEventListener('click', () => {
+            copyText(household.joinCode);
+            showToast(`Copied join code ${household.joinCode}`);
+          });
+          $('settings-invite-btn').addEventListener('click', openInviteModal);
+          container.querySelectorAll('[data-rem-inv]').forEach((b) => b.addEventListener('click', () => {
+            household.pendingInvites = household.pendingInvites.filter((x) => x.email !== b.dataset.remInv);
+            saveHousehold(); renderSettings();
+          }));
+          container.querySelectorAll('[data-toggle-admin]').forEach((b) => b.addEventListener('click', () => {
+            if (!isActiveAdmin()) return;
+            const target = getMemberById(b.dataset.toggleAdmin);
+            if (!target) return;
+            if (target.isAdmin && household.members.filter((m) => m.isAdmin).length <= 1) return;
+            target.isAdmin = !target.isAdmin;
+            saveHousehold(); renderAll();
+            showToast(`${target.name} is now ${target.isAdmin ? 'an Admin' : 'a Member'}`);
+          }));
+
+          // Bind Household Actions
+          const resetBtn = $('settings-reset-scores');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+              if (!isActiveAdmin()) return;
+              household.members.forEach((m) => { m.points = 0; });
+              saveHousehold(); renderAll();
+              showToast('All scores reset to 0');
+            });
+          }
+          $('settings-new-house').addEventListener('click', () => openOnboarding('create', true));
+
+          syncThemeControls();
+        }
+
+        function renderAll() {
+          if (!household) {
+            openOnboarding('create', false);
+            return;
+          }
+          $('onboarding-view').classList.add('hidden');
+          $('main-view').classList.remove('hidden');
+          renderTopBar();
+          renderScoreboard();
+          renderApprovals();
+          renderChores();
+          renderShopping();
+          renderHistory();
+          renderSettings();
+          switchTab(currentTab);
+        }
+
+        function switchTab(tab) {
+          currentTab = tab;
+          ['chores', 'shopping', 'history', 'settings'].forEach((t) => {
+            $(`tab-${t}`).classList.toggle('hidden', t !== tab);
+          });
+          document.querySelectorAll('.nav-btn').forEach((b) => {
+            b.classList.toggle('active', b.dataset.nav === tab);
+          });
+          $('fab-add-chore').classList.toggle('hidden', tab !== 'chores');
+          if (tab === 'settings') renderSettings();
+        }
+
+        // ==================== CHORE MODAL ====================
+        function renderChoreModalAssignUI() {
+          const chipsEl = $('chore-assign-chips');
+          const allSelected = modalAssignees.length === 0;
+          chipsEl.innerHTML = `
+            <button type="button" class="assign-chip ${allSelected ? 'selected' : ''}" data-assign-id="ANYONE">Anyone</button>
+          ` + household.members.map((m) => {
+            const idx = modalAssignees.indexOf(m.id);
+            const isSel = idx !== -1;
+            return `
+              <button type="button" class="assign-chip ${isSel ? 'selected' : ''}" data-assign-id="${m.id}">
+                ${isSel ? `<span class="order-num">${idx + 1}</span>` : ''}
+                <span>${escapeHtml(m.name)}</span>
+              </button>
+            `;
+          }).join('');
+
+          chipsEl.querySelectorAll('[data-assign-id]').forEach((b) => {
+            b.addEventListener('click', () => {
+              const id = b.dataset.assignId;
+              if (id === 'ANYONE') {
+                modalAssignees = [];
+              } else {
+                const idx = modalAssignees.indexOf(id);
+                if (idx === -1) modalAssignees.push(id);
+                else modalAssignees.splice(idx, 1);
+                if (modalAssignees.length >= 2) $('chore-rotate-toggle').checked = true;
+              }
+              renderChoreModalAssignUI();
+            });
+          });
+
+          const rotateOn = $('chore-rotate-toggle').checked;
+          const label = $('chore-rotate-label');
+          const preview = $('chore-rotate-preview');
+          const turnField = $('chore-turn-field');
+          const turnSel = $('chore-turn-select');
+
+          if (modalAssignees.length >= 2) {
+            label.textContent = `Rotate between selected people (${modalAssignees.length})`;
+            const names = modalAssignees.map((id) => getMemberById(id)?.name || '?');
+            preview.textContent = rotateOn ? `↻ ${names.join(' → ')} → ${names[0]}` : 'Shared between selected people without rotation';
+            turnField.classList.toggle('hidden', !rotateOn);
+            const prevVal = turnSel.value;
+            turnSel.innerHTML = modalAssignees.map((id) => {
+              const m = getMemberById(id);
+              return `<option value="${id}">${escapeHtml(m ? m.name : 'Member')}</option>`;
+            }).join('');
+            if (modalAssignees.includes(prevVal)) turnSel.value = prevVal;
+          } else {
+            label.textContent = 'Move to next person when completed';
+            preview.textContent = rotateOn ? 'Rotates through household members in order' : 'Stays with the assigned person';
+            turnField.classList.add('hidden');
+          }
+        }
+
+        function openChoreModal(choreId = null) {
+          editingChoreId = choreId;
+          const isAdmin = isActiveAdmin();
+          const chore = choreId ? household.chores.find((c) => c.id === choreId) : null;
+
+          $('chore-modal-title').textContent = chore
+            ? (isAdmin ? 'Edit Chore' : 'Propose Chore Edit')
+            : (isAdmin ? 'Add Chore' : 'Suggest New Chore');
+          $('chore-approval-notice').classList.toggle('hidden', isAdmin);
+          $('save-chore-btn').textContent = isAdmin ? 'Save Chore' : 'Send for Approval';
+          $('delete-chore-btn').classList.toggle('hidden', !(isAdmin && chore));
+
+          $('chore-name-input').value = chore ? chore.name : '';
+          $('chore-points-input').value = chore ? chore.points : 15;
+          $('chore-freq-select').value = chore ? chore.frequency : 'Weekly';
+          modalIcon = chore ? (chore.icon || CHORE_ICONS[0]) : CHORE_ICONS[0];
+          modalAssignees = chore ? [...chore.assignees] : [];
+          $('chore-rotate-toggle').checked = chore ? Boolean(chore.rotate) : false;
+
+          const iconPicker = $('chore-icon-picker');
+          iconPicker.innerHTML = CHORE_ICONS.map((ic) => `
+            <button type="button" class="btn btn-secondary btn-sm ${ic === modalIcon ? 'btn-primary' : ''}" data-pick-icon="${ic}" style="font-size:18px; padding:6px 9px;">${ic}</button>
+          `).join('');
+          iconPicker.querySelectorAll('[data-pick-icon]').forEach((b) => {
+            b.addEventListener('click', () => {
+              modalIcon = b.dataset.pickIcon;
+              iconPicker.querySelectorAll('[data-pick-icon]').forEach((x) => x.classList.toggle('btn-primary', x.dataset.pickIcon === modalIcon));
+            });
+          });
+
+          renderChoreModalAssignUI();
+          if (chore && chore.currentAssigneeId && modalAssignees.includes(chore.currentAssigneeId)) {
+            $('chore-turn-select').value = chore.currentAssigneeId;
+          }
+          $('chore-modal').classList.remove('hidden');
+        }
+
+        $('chore-rotate-toggle').addEventListener('change', renderChoreModalAssignUI);
+        $('close-chore-modal').addEventListener('click', () => $('chore-modal').classList.add('hidden'));
+        document.querySelectorAll('[data-pts-delta]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const inp = $('chore-points-input');
+            const val = Math.max(1, Math.min(500, (parseInt(inp.value, 10) || 0) + parseInt(b.dataset.ptsDelta, 10)));
+            inp.value = val;
+          });
+        });
+
+        $('chore-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = $('chore-name-input').value.trim();
+          const points = Math.max(1, parseInt($('chore-points-input').value, 10) || 10);
+          const frequency = $('chore-freq-select').value;
+          const rotate = $('chore-rotate-toggle').checked;
+          const assignees = [...modalAssignees];
+          const currentAssigneeId = assignees.length >= 2 && rotate
+            ? $('chore-turn-select').value
+            : (assignees[0] || null);
+          if (!name) return;
+
+          const payload = { name, points, icon: modalIcon, frequency, assignees, currentAssigneeId, rotate };
+
+          if (isActiveAdmin()) {
+            if (editingChoreId) {
+              const target = household.chores.find((c) => c.id === editingChoreId);
+              if (target) Object.assign(target, payload);
+              showToast(`Updated "${name}"`);
+            } else {
+              household.chores.push({ id: uid('ch'), ...payload });
+              showToast(`Added "${name}"`);
+            }
+          } else {
+            const me = getActiveMember();
+            household.pendingApprovals.unshift({
+              id: uid('req'),
+              type: editingChoreId ? 'edit' : 'create',
+              targetChoreId: editingChoreId || null,
+              requestedBy: me.id,
+              timestamp: Date.now(),
+              payload
+            });
+            showToast('Sent to admin for approval');
+          }
+
+          $('chore-modal').classList.add('hidden');
+          saveHousehold();
+          renderAll();
+        });
+
+        $('delete-chore-btn').addEventListener('click', () => {
+          if (!isActiveAdmin() || !editingChoreId) return;
+          household.chores = household.chores.filter((c) => c.id !== editingChoreId);
+          household.pendingApprovals = household.pendingApprovals.filter((r) => r.targetChoreId !== editingChoreId);
+          $('chore-modal').classList.add('hidden');
+          saveHousehold();
+          renderAll();
+          showToast('Chore deleted');
+        });
+
+        // ==================== MEMBER SWITCHER MODAL ====================
+        function openMemberModal() {
+          const me = getActiveMember();
+          const list = $('member-switcher-list');
+          list.innerHTML = household.members.map((m) => `
+            <button type="button" class="row-between card" data-switch-member="${m.id}" style="padding:11px 12px; cursor:pointer; width:100%; text-align:left; border-color:${m.id === me.id ? 'var(--primary)' : 'var(--border)'};">
+              <div class="row">
+                <div class="avatar" style="width:36px; height:36px; font-size:13px; background:${escapeHtml(m.color)};">${escapeHtml(getInitials(m.name))}</div>
+                <div>
+                  <div style="font-size:14px; font-weight:700;">${escapeHtml(m.name)}</div>
+                  <div style="font-size:12px; color:var(--text-muted);">${m.points || 0} pts • ${m.isAdmin ? '🛡️ Admin' : 'Member'}</div>
+                </div>
+              </div>
+              ${m.id === me.id ? '<span class="badge badge-blue">Active</span>' : ''}
+            </button>
+          `).join('');
+          list.querySelectorAll('[data-switch-member]').forEach((b) => {
+            b.addEventListener('click', () => {
+              activeMemberId = b.dataset.switchMember;
+              safeSet(STORAGE_ACTIVE_KEY, activeMemberId);
+              hideToast();
+              $('member-modal').classList.add('hidden');
+              renderAll();
+              const nm = getActiveMember();
+              if (nm) showToast(`Switched to ${nm.name}`);
+            });
+          });
+          $('member-modal').classList.remove('hidden');
+        }
+        $('active-member-pill').addEventListener('click', openMemberModal);
+        $('close-member-modal').addEventListener('click', () => $('member-modal').classList.add('hidden'));
+        $('switcher-invite-btn').addEventListener('click', () => {
+          $('member-modal').classList.add('hidden');
+          openInviteModal();
+        });
+        $('switcher-test-join-btn').addEventListener('click', () => {
+          $('member-modal').classList.add('hidden');
+          openOnboarding('join', true, household.joinCode);
+        });
+
+        // ==================== INVITE VIA EMAIL MODAL ====================
+        function getInviteMessage(note = '') {
+          const base = window.location.href.split('?')[0];
+          const link = `${base}?join=${household.joinCode}`;
+          return `${note ? note + '\n\n' : ''}Join our FlatMate household "${household.name}"!\nJoin Code: ${household.joinCode}\nDirect Link: ${link}`;
+        }
+        function renderPendingInvitesInModal() {
+          const el = $('invite-pending-list');
+          if (!household.pendingInvites.length) { el.innerHTML = ''; return; }
+          el.innerHTML = `
+            <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase;">Pending Invites (${household.pendingInvites.length})</div>
+            <div class="list-stack" style="gap:6px;">
+              ${household.pendingInvites.map((inv) => `
+                <div class="row-between" style="padding:8px 10px; border-radius:10px; background:var(--surface-2); font-size:12px;">
+                  <span style="font-weight:600; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(inv.email)}</span>
+                  <div class="row" style="gap:6px;">
+                    <button type="button" class="btn btn-secondary btn-sm" data-resend-inv="${escapeHtml(inv.email)}">Resend</button>
+                    <button type="button" class="btn btn-danger btn-sm" data-del-inv="${escapeHtml(inv.email)}">✕</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+          el.querySelectorAll('[data-resend-inv]').forEach((b) => b.addEventListener('click', () => {
+            const subj = encodeURIComponent(`Join "${household.name}" on FlatMate`);
+            const body = encodeURIComponent(getInviteMessage());
+            window.location.href = `mailto:${encodeURIComponent(b.dataset.resendInv)}?subject=${subj}&body=${body}`;
+          }));
+          el.querySelectorAll('[data-del-inv]').forEach((b) => b.addEventListener('click', () => {
+            household.pendingInvites = household.pendingInvites.filter((x) => x.email !== b.dataset.delInv);
+            saveHousehold(); renderPendingInvitesInModal(); renderSettings();
+          }));
+        }
+        function openInviteModal() {
+          $('invite-modal-code').textContent = household.joinCode;
+          $('invite-native-share-btn').classList.toggle('hidden', !navigator.share);
+          renderPendingInvitesInModal();
+          $('invite-modal').classList.remove('hidden');
+        }
+        $('close-invite-modal').addEventListener('click', () => $('invite-modal').classList.add('hidden'));
+        $('invite-copy-code-btn').addEventListener('click', () => {
+          copyText(household.joinCode);
+          showToast(`Copied code ${household.joinCode}`);
+        });
+        $('invite-copy-msg-btn').addEventListener('click', () => {
+          copyText(getInviteMessage($('invite-note-input').value.trim()));
+          showToast('Invite message copied');
+        });
+        $('invite-native-share-btn').addEventListener('click', () => {
+          if (navigator.share) {
+            navigator.share({ title: `Join ${household.name} on FlatMate`, text: getInviteMessage($('invite-note-input').value.trim()) }).catch(() => {});
+          }
+        });
+        $('invite-email-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const raw = $('invite-emails-input').value;
+          const emails = raw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+          if (!emails.length) return;
+          emails.forEach((em) => {
+            if (!household.pendingInvites.some((x) => x.email === em)) {
+              household.pendingInvites.push({ email: em, sentAt: Date.now() });
+            }
+          });
+          saveHousehold();
+          renderPendingInvitesInModal();
+          renderSettings();
+          const subj = encodeURIComponent(`Join "${household.name}" on FlatMate`);
+          const body = encodeURIComponent(getInviteMessage($('invite-note-input').value.trim()));
+          window.location.href = `mailto:${encodeURIComponent(emails.join(','))}?subject=${subj}&body=${body}`;
+          $('invite-emails-input').value = '';
+          showToast(`Prepared invite for ${emails.length} email${emails.length > 1 ? 's' : ''}`);
+        });
+
+        // ==================== ONBOARDING ====================
+        function setOnboardMode(mode) {
+          document.querySelectorAll('[data-onboard-tab]').forEach((b) => {
+            b.classList.toggle('active', b.dataset.onboardTab === mode);
+          });
+          $('create-household-form').classList.toggle('hidden', mode !== 'create');
+          $('join-household-form').classList.toggle('hidden', mode !== 'join');
+        }
+        function openOnboarding(mode = 'create', allowCancel = false, prefillCode = '') {
+          $('main-view').classList.add('hidden');
+          $('onboarding-view').classList.remove('hidden');
+          $('cancel-onboard-btn').classList.toggle('hidden', !allowCancel);
+          setOnboardMode(mode);
+          if (prefillCode) $('join-code-input').value = prefillCode.toUpperCase();
+
+          renderColorSwatches($('create-color-swatches'), createColor, (hex) => {
+            createColor = hex;
+            $('create-avatar-preview').style.background = hex;
+            renderColorSwatches($('create-color-swatches'), createColor, arguments.callee); // replaced below
+          });
+          syncThemeControls();
+        }
+        // Clean non-arguments.callee swatch binders for Onboarding
+        function bindCreateSwatches() {
+          renderColorSwatches($('create-color-swatches'), createColor, (hex) => {
+            createColor = hex;
+            $('create-avatar-preview').style.background = hex;
+            bindCreateSwatches();
+          });
+        }
+        function bindJoinSwatches() {
+          renderColorSwatches($('join-color-swatches'), joinColor, (hex) => {
+            joinColor = hex;
+            $('join-avatar-preview').style.background = hex;
+            bindJoinSwatches();
+          });
+        }
+        // Override openOnboarding cleanly without arguments.callee
+        function showOnboarding(mode = 'create', allowCancel = false, prefillCode = '') {
+          $('main-view').classList.add('hidden');
+          $('onboarding-view').classList.remove('hidden');
+          $('cancel-onboard-btn').classList.toggle('hidden', !allowCancel);
+          setOnboardMode(mode);
+          if (prefillCode) $('join-code-input').value = prefillCode.toUpperCase();
+          bindCreateSwatches();
+          bindJoinSwatches();
+          syncThemeControls();
+        }
+        openOnboarding = showOnboarding;
+
+        $('onboard-mode-tabs').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-onboard-tab]');
+          if (b) setOnboardMode(b.dataset.onboardTab);
+        });
+        $('create-user-name').addEventListener('input', (e) => {
+          $('create-avatar-preview').textContent = getInitials(e.target.value);
+        });
+        $('join-user-name').addEventListener('input', (e) => {
+          $('join-avatar-preview').textContent = getInitials(e.target.value);
+        });
+        $('cancel-onboard-btn').addEventListener('click', () => {
+          if (household) renderAll();
+        });
+
+        $('create-household-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const houseName = $('create-house-name').value.trim();
+          const userName = $('create-user-name').value.trim();
+          if (!houseName || !userName) return;
+          const creatorId = uid('mem');
+          const includeStarter = $('create-starter-chores').checked;
+
+          household = normalizeHousehold({
+            id: uid('hh'),
+            name: houseName,
+            joinCode: generateJoinCode(),
+            members: [{ id: creatorId, name: userName, color: createColor, points: 0, isAdmin: true }],
+            chores: includeStarter ? buildStarterChores(creatorId) : [],
+            shopping: [],
+            history: [],
+            pendingInvites: [],
+            pendingApprovals: [],
+            updatedAt: Date.now()
+          });
+          activeMemberId = creatorId;
+          saveHousehold(false);
+          renderAll();
+          initCloudSync(household.joinCode);
+          showToast(`Created "${houseName}"!`);
+        });
+
+        $('join-household-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const code = $('join-code-input').value.trim().toUpperCase();
+          const userName = $('join-user-name').value.trim();
+          const userEmail = $('join-user-email').value.trim().toLowerCase();
+          if (!code || !userName) return;
+
+          const newMemberId = uid('mem');
+          const newMember = { id: newMemberId, name: userName, color: joinColor, points: 0, isAdmin: false };
+
+          if (household && household.joinCode === code) {
+            household.members.push(newMember);
+            if (userEmail) {
+              household.pendingInvites = household.pendingInvites.filter((i) => i.email !== userEmail);
+            }
+          } else {
+            household = normalizeHousehold({
+              id: uid('hh'),
+              name: `Household ${code}`,
+              joinCode: code,
+              members: [newMember],
+              chores: buildStarterChores(newMemberId),
+              shopping: [],
+              history: [],
+              pendingInvites: [],
+              pendingApprovals: [],
+              updatedAt: Date.now()
+            });
+          }
+          activeMemberId = newMemberId;
+          saveHousehold(false);
+          renderAll();
+          initCloudSync(code);
+          showToast(`Welcome, ${userName}!`);
+        });
+
+        // ==================== SHOPPING & NAVIGATION EVENTS ====================
+        $('shopping-add-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = $('shop-item-name').value.trim();
+          const qty = $('shop-item-qty').value.trim();
+          const category = $('shop-item-cat').value;
+          if (!name) return;
+          household.shopping.unshift({ id: uid('sh'), name, qty, category, done: false });
+          $('shop-item-name').value = '';
+          $('shop-item-qty').value = '';
+          saveHousehold();
+          renderShopping();
+        });
+
+        document.querySelectorAll('.nav-btn').forEach((b) => {
+          b.addEventListener('click', () => switchTab(b.dataset.nav));
+        });
+        $('fab-add-chore').addEventListener('click', () => openChoreModal(null));
+        $('sync-pill').addEventListener('click', () => {
+          if (!cloudConnected && household) {
+            showToast('Retrying cloud sync...');
+            initCloudSync(household.joinCode);
+          } else {
+            showToast('Connected & syncing in real time');
+          }
+        });
+
+        // ==================== BOOTSTRAP ====================
+        const urlParams = new URLSearchParams(window.location.search);
+        const joinParam = (urlParams.get('join') || '').trim().toUpperCase();
+        household = loadLocalHousehold();
+
+        if (joinParam && (!household || household.joinCode !== joinParam)) {
+          showOnboarding('join', Boolean(household), joinParam);
+        } else if (household) {
+          renderAll();
+          initCloudSync(household.joinCode);
+        } else {
+          showOnboarding('create', false);
+        }
+      } catch (err) {
+        const rec = document.getElementById('error-recovery');
+        const msg = document.getElementById('error-recovery-msg');
+        const root = document.getElementById('app-root');
+        if (root) root.classList.add('hidden');
+        if (msg) msg.textContent = err && err.message ? err.message : 'Unexpected startup error.';
+        if (rec) rec.classList.remove('hidden');
+        const resetBtn = document.getElementById('error-reset-btn');
+        if (resetBtn) {
+          resetBtn.addEventListener('click', () => {
+            try { window.localStorage.clear(); } catch (_) {}
+            window.location.reload();
+          });
+        }
+      }
+    });
+  </script>
+</body>
+</html>
