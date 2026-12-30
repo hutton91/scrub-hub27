@@ -118,14 +118,15 @@
       margin: 0; font-size: 15px; font-weight: 800; line-height: 1.2;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    /* Dot-only sync indicator (no text inside) */
     .sync-pill {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 2px 8px; border-radius: 999px; border: none;
-      font-size: 10px; font-weight: 700; cursor: pointer;
-      background: var(--amber-bg); color: var(--amber-text); width: fit-content;
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 18px; height: 18px; padding: 0; border-radius: 999px; border: none;
+      cursor: pointer; background: var(--amber-bg); color: var(--amber-text);
+      flex-shrink: 0;
     }
     .sync-pill.synced { background: var(--green-bg); color: var(--green-text); }
-    .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .sync-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
 
     .topbar-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .pinned-member-badge {
@@ -469,15 +470,15 @@
           <div class="topbar-titles">
             <div class="topbar-brand-row">
               <span class="brand-kicker">SCRUB HUB</span>
-              <button id="sync-pill" type="button" class="sync-pill" title="Tap to retry cloud sync">
-                <span class="sync-dot"></span><span id="sync-pill-text">Local Mode</span>
+              <button id="sync-pill" type="button" class="sync-pill" aria-label="Local sync fallback" title="Local sync fallback — tap to retry cloud sync">
+                <span class="sync-dot" aria-hidden="true"></span>
               </button>
             </div>
             <h1 id="top-house-name" class="house-title"></h1>
           </div>
         </div>
         <div class="topbar-right">
-          <div id="pinned-member-badge" class="pinned-member-badge" title="Device profile (edit in Settings)">
+          <div id="pinned-member-badge" class="pinned-member-badge" title="Pinned device profile (edit in Settings)">
             <div id="top-member-avatar" class="avatar" style="width:26px; height:26px; font-size:11px; background:#4F46E5;">?</div>
             <span id="top-member-name" class="pinned-member-name"></span>
             <span id="top-admin-icon" class="hidden" title="Household Admin" style="font-size:12px;">🛡️</span>
@@ -669,7 +670,7 @@
         const STORAGE_NOTIF_PREFS_KEY = 'scrubhub_notif_prefs_v1';
         const THEME_KEY = 'scrubhub_theme';
 
-        // One-time automatic migration from flatmate_* keys
+        // One-time automatic migration from legacy flatmate_* keys
         (function migrateLegacyStorage() {
           const pairs = [
             ['flatmate_household_v3', STORAGE_HOUSE_KEY],
@@ -684,7 +685,7 @@
           });
         })();
 
-        // Per-household member ID map
+        // Per-household pinned member ID persistence
         function loadMemberByCodeMap() {
           try {
             const raw = safeGet(STORAGE_MEMBER_MAP_KEY);
@@ -767,12 +768,8 @@
           try {
             const swCode = `
               const CACHE = 'scrubhub-shell-v1';
-              self.addEventListener('install', (e) => {
-                self.skipWaiting();
-              });
-              self.addEventListener('activate', (e) => {
-                e.waitUntil(self.clients.claim());
-              });
+              self.addEventListener('install', (e) => { self.skipWaiting(); });
+              self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
               self.addEventListener('notificationclick', (e) => {
                 e.notification.close();
                 e.waitUntil(
@@ -799,11 +796,8 @@
             const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            a.href = url;
-            a.download = 'index.html';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
+            a.href = url; a.download = 'index.html';
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
             setTimeout(() => URL.revokeObjectURL(url), 1000);
             showToast('Downloaded index.html');
           } catch (_) {
@@ -998,22 +992,43 @@
         let toastTimer = null;
         let pendingUndoEntryId = null;
 
+        let cloudRetryTimer = null;
+        let cloudRetryAttempt = 0;
+        let cloudSyncGeneration = 0;
+        let cloudListenersBound = false;
+        let activeSyncCode = null;
+        let activeJoinContext = null;
+
         let createColor = ACCENT_COLORS[0];
         let joinColor = ACCENT_COLORS[1];
         let editingChoreId = null;
         let modalIcon = CHORE_ICONS[0];
         let modalAssignees = [];
 
+        function mergeMembersById(localMembers = [], remoteMembers = []) {
+          const map = new Map();
+          const upsert = (m) => {
+            if (!m || !m.id) return;
+            const prev = map.get(m.id);
+            if (!prev) {
+              map.set(m.id, { ...m, points: Math.max(0, Number(m.points || 0)) });
+            } else {
+              map.set(m.id, {
+                ...prev,
+                ...m,
+                isAdmin: Boolean(prev.isAdmin || m.isAdmin),
+                points: Math.max(0, Number(prev.points || 0), Number(m.points || 0))
+              });
+            }
+          };
+          (Array.isArray(remoteMembers) ? remoteMembers : []).forEach(upsert);
+          (Array.isArray(localMembers) ? localMembers : []).forEach(upsert);
+          return Array.from(map.values());
+        }
+
         function reconcileScoresFromHistory(h) {
           if (!h || !Array.isArray(h.members)) return h;
-          const byId = new Map();
-          h.members.forEach((m) => {
-            if (!m || !m.id) return;
-            const prev = byId.get(m.id);
-            if (!prev) byId.set(m.id, { ...m, points: Math.max(0, Number(m.points || 0)) });
-            else byId.set(m.id, { ...prev, ...m, isAdmin: Boolean(prev.isAdmin || m.isAdmin), points: Math.max(0, Number(prev.points || 0), Number(m.points || 0)) });
-          });
-          h.members = Array.from(byId.values());
+          h.members = mergeMembersById([], h.members);
           const credits = new Map();
           (Array.isArray(h.history) ? h.history : []).forEach((entry) => {
             if (!entry || !entry.memberId) return;
@@ -1025,6 +1040,7 @@
           });
           return h;
         }
+
         function normalizeHousehold(h) {
           if (!h) return null;
           h.members = Array.isArray(h.members) ? h.members : [];
@@ -1041,6 +1057,41 @@
           reconcileScoresFromHistory(h);
           return h;
         }
+
+        function mergeById(localArr = [], remoteArr = []) {
+          const map = new Map();
+          (Array.isArray(remoteArr) ? remoteArr : []).forEach((item) => { if (item && item.id) map.set(item.id, item); });
+          (Array.isArray(localArr) ? localArr : []).forEach((item) => { if (item && item.id && !map.has(item.id)) map.set(item.id, item); });
+          return Array.from(map.values());
+        }
+
+        function mergeHouseholdState(localH, remoteRaw) {
+          const remote = normalizeHousehold(remoteRaw);
+          if (!localH) return remote;
+          if (!remote) return normalizeHousehold(localH);
+          const local = normalizeHousehold(localH);
+          const remoteNewer = (remote.updatedAt || 0) >= (local.updatedAt || 0);
+          const base = remoteNewer ? remote : local;
+          const mergedMembers = mergeMembersById(local.members, remote.members);
+          const mergedHistory = mergeById(local.history, remote.history)
+            .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+            .slice(0, 100);
+          const merged = normalizeHousehold({
+            ...base,
+            id: remote.id || local.id,
+            joinCode: remote.joinCode || local.joinCode,
+            name: remoteNewer ? (remote.name || local.name) : (local.name || remote.name),
+            members: mergedMembers,
+            chores: remoteNewer ? remote.chores : local.chores,
+            shopping: mergeById(local.shopping, remote.shopping),
+            history: mergedHistory,
+            pendingInvites: remoteNewer ? remote.pendingInvites : local.pendingInvites,
+            pendingApprovals: remoteNewer ? remote.pendingApprovals : local.pendingApprovals,
+            updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0)
+          });
+          return reconcileScoresFromHistory(merged);
+        }
+
         function loadLocalHousehold() {
           try {
             const raw = safeGet(STORAGE_HOUSE_KEY);
@@ -1057,7 +1108,9 @@
             if (household.joinCode) rememberMemberForCode(household.joinCode, activeMemberId);
           }
           if (pushCloud && cloudConnected && firestoreDocRef && firestoreSetDoc) {
-            firestoreSetDoc(firestoreDocRef, household, { merge: true }).catch(() => {});
+            firestoreSetDoc(firestoreDocRef, household, { merge: true }).catch((err) => {
+              console.warn('[Scrub Hub] setDoc failed:', err && err.code, err && err.message);
+            });
           }
         }
         function getActiveMember() {
@@ -1107,113 +1160,102 @@
           if (picker) picker.addEventListener('input', (e) => onSelect(e.target.value));
         }
 
-        // ==================== FIRESTORE MERGE & SYNC ====================
-        function mergeListById(localArr = [], remoteArr = []) {
-          const map = new Map();
-          (Array.isArray(remoteArr) ? remoteArr : []).forEach((item) => { if (item && item.id) map.set(item.id, item); });
-          (Array.isArray(localArr) ? localArr : []).forEach((item) => {
-            if (!item || !item.id) return;
-            const existing = map.get(item.id);
-            if (!existing) map.set(item.id, item);
-            else {
-              const lTs = item.updatedAt || item.timestamp || 0;
-              const rTs = existing.updatedAt || existing.timestamp || 0;
-              map.set(item.id, lTs >= rTs ? { ...existing, ...item } : { ...item, ...existing });
-            }
-          });
-          return Array.from(map.values());
-        }
-        function mergeMembersById(localMembers = [], remoteMembers = []) {
-          const map = new Map();
-          const upsert = (m, isLocal) => {
-            if (!m || !m.id) return;
-            const prev = map.get(m.id);
-            if (!prev) { map.set(m.id, { ...m, points: Math.max(0, Number(m.points || 0)) }); return; }
-            const merged = isLocal ? { ...prev, ...m } : { ...m, ...prev };
-            merged.points = Math.max(0, Number(prev.points || 0), Number(m.points || 0));
-            merged.isAdmin = Boolean(prev.isAdmin || m.isAdmin);
-            map.set(m.id, merged);
-          };
-          (Array.isArray(remoteMembers) ? remoteMembers : []).forEach((m) => upsert(m, false));
-          (Array.isArray(localMembers) ? localMembers : []).forEach((m) => upsert(m, true));
-          return Array.from(map.values());
-        }
-        function mergeHouseholdState(local, remote) {
-          const base = normalizeHousehold(remote ? JSON.parse(JSON.stringify(remote)) : null);
-          const loc = normalizeHousehold(local ? JSON.parse(JSON.stringify(local)) : null);
-          if (!base) return loc;
-          if (!loc) return base;
-          const localNewer = (loc.updatedAt || 0) >= (base.updatedAt || 0);
-          const mergedMembers = mergeMembersById(loc.members, base.members);
-          [activeMemberId, pendingJoinMember && pendingJoinMember.id].filter(Boolean).forEach((pid) => {
-            if (!mergedMembers.some((m) => m.id === pid)) {
-              const lm = loc.members.find((m) => m.id === pid) || (pendingJoinMember && pendingJoinMember.id === pid ? pendingJoinMember : null);
-              if (lm) mergedMembers.push(lm);
-            }
-          });
-          const mergedHistory = mergeListById(loc.history, base.history)
-            .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
-            .slice(0, 100);
-          const isPlaceholder = /^Household [A-Z0-9]{6}$/i.test(loc.name || '');
-          return normalizeHousehold({
-            ...base, ...loc,
-            id: base.id || loc.id,
-            name: (localNewer && !isPlaceholder) ? loc.name : (base.name || loc.name),
-            joinCode: base.joinCode || loc.joinCode,
-            members: mergedMembers,
-            chores: mergeListById(loc.chores, base.chores),
-            shopping: mergeListById(loc.shopping, base.shopping),
-            history: mergedHistory,
-            pendingInvites: mergeListById(loc.pendingInvites, base.pendingInvites),
-            pendingApprovals: mergeListById(loc.pendingApprovals, base.pendingApprovals),
-            updatedAt: Math.max(loc.updatedAt || 0, base.updatedAt || 0)
-          });
-        }
-
+        // ==================== RESILIENT FIRESTORE SYNC ====================
         function updateSyncPill() {
           const pill = $('sync-pill');
-          const txt = $('sync-pill-text');
-          if (!pill || !txt) return;
+          if (!pill) return;
           pill.classList.toggle('synced', cloudConnected);
-          txt.textContent = cloudConnected ? 'Cloud Synced' : 'Local Mode';
+          const label = cloudConnected ? 'Cloud sync active' : 'Local sync fallback';
+          pill.setAttribute('aria-label', label);
+          pill.setAttribute('title', `${label} — tap to retry cloud sync`);
         }
 
-        // Non-blocking cloud sync with hard 3500ms timeout so UI never freezes
-        function initCloudSync(joinCode, joinContext = null) {
+        function clearCloudRetryTimer() {
+          if (cloudRetryTimer) { clearTimeout(cloudRetryTimer); cloudRetryTimer = null; }
+        }
+
+        function scheduleCloudRetry(joinCode, joinContext = null) {
+          if (!joinCode) return;
+          clearCloudRetryTimer();
+          const delayMs = Math.min(30000, 1500 * Math.pow(2, cloudRetryAttempt));
+          cloudRetryAttempt += 1;
+          cloudRetryTimer = window.setTimeout(() => {
+            if (!household || household.joinCode !== joinCode) return;
+            initCloudSync(joinCode, joinContext, { isRetry: true });
+          }, delayMs);
+        }
+
+        function bindCloudLifecycleListeners() {
+          if (cloudListenersBound) return;
+          cloudListenersBound = true;
+          const reconnectIfNeeded = () => {
+            if (document.visibilityState === 'hidden') return;
+            if (!household || !activeSyncCode) return;
+            if (!cloudConnected) {
+              cloudRetryAttempt = 0;
+              initCloudSync(activeSyncCode, activeJoinContext, { isRetry: true });
+            }
+          };
+          document.addEventListener('visibilitychange', reconnectIfNeeded);
+          window.addEventListener('online', reconnectIfNeeded);
+        }
+
+        function initCloudSync(joinCode, joinContext = null, opts = {}) {
+          const normalizedCode = String(joinCode || '').trim().toUpperCase();
+          if (!normalizedCode) return;
+
+          activeSyncCode = normalizedCode;
+          if (joinContext) activeJoinContext = joinContext;
+          bindCloudLifecycleListeners();
+
+          if (!opts.isRetry) {
+            cloudRetryAttempt = 0;
+            clearCloudRetryTimer();
+          }
+
+          const generation = ++cloudSyncGeneration;
           cloudConnected = false;
           updateSyncPill();
           if (unsubscribeSnap) { try { unsubscribeSnap(); } catch (_) {} unsubscribeSnap = null; }
           if (typeof __firebase_config === 'undefined' || !__firebase_config) return;
 
           const runSync = async () => {
-            const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3500));
+            const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000));
             await Promise.race([timeoutPromise, (async () => {
               const cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
-              const appId = typeof __app_id !== 'undefined' ? __app_id : 'scrub-hub-27';
               const [{ initializeApp, getApps }, { getAuth, signInWithCustomToken, signInAnonymously }, { getFirestore, doc, getDoc, setDoc, onSnapshot }] = await Promise.all([
                 import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
                 import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
                 import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
               ]);
+              if (generation !== cloudSyncGeneration) return;
+
               const app = getApps().length ? getApps()[0] : initializeApp(cfg);
               const auth = getAuth(app);
               if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);
               else await signInAnonymously(auth);
+              if (generation !== cloudSyncGeneration) return;
+
               const db = getFirestore(app);
-              firestoreDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'scrubhub_households', joinCode);
-              firestoreSetDoc = setDoc;
-              cloudConnected = true;
-              updateSyncPill();
+              const docRef = doc(db, 'scrubhub_households', normalizedCode);
 
               let remoteDoc = null;
-              try { const snap = await getDoc(firestoreDocRef); if (snap.exists()) remoteDoc = snap.data(); } catch (_) {}
+              try {
+                const snap = await getDoc(docRef);
+                if (snap.exists()) remoteDoc = snap.data();
+              } catch (err) {
+                console.warn('[Scrub Hub] Initial getDoc failed:', err && err.code, err && err.message);
+              }
+              if (generation !== cloudSyncGeneration) return;
+
               if (remoteDoc && household) {
                 const merged = mergeHouseholdState(household, remoteDoc);
-                if (joinContext && joinContext.member) {
-                  if (!merged.members.some((m) => m.id === joinContext.member.id)) merged.members.push(joinContext.member);
-                  if (joinContext.email) merged.pendingInvites = merged.pendingInvites.filter((i) => i.email !== joinContext.email);
-                  activeMemberId = joinContext.member.id;
-                  rememberMemberForCode(joinCode, activeMemberId);
+                const ctx = activeJoinContext;
+                if (ctx && ctx.member) {
+                  if (!merged.members.some((m) => m.id === ctx.member.id)) merged.members.push(ctx.member);
+                  if (ctx.email) merged.pendingInvites = merged.pendingInvites.filter((i) => i.email !== ctx.email);
+                  activeMemberId = ctx.member.id;
+                  rememberMemberForCode(normalizedCode, activeMemberId);
                 }
                 household = merged;
                 safeSet(STORAGE_HOUSE_KEY, JSON.stringify(household));
@@ -1221,16 +1263,36 @@
                 renderAll();
                 evaluatePushAlerts();
               }
-              if (household) setDoc(firestoreDocRef, household, { merge: true }).catch(() => {});
 
-              unsubscribeSnap = onSnapshot(firestoreDocRef, (snap) => {
+              if (household) {
+                try {
+                  await setDoc(docRef, household, { merge: true });
+                } catch (err) {
+                  console.warn('[Scrub Hub] Initial setDoc failed:', err && err.code, err && err.message);
+                }
+              }
+              if (generation !== cloudSyncGeneration) return;
+
+              let settled = false;
+              const unsub = onSnapshot(docRef, (snap) => {
+                if (generation !== cloudSyncGeneration) return;
+                firestoreDocRef = docRef;
+                firestoreSetDoc = setDoc;
+                cloudRetryAttempt = 0;
+                clearCloudRetryTimer();
+                if (!cloudConnected) {
+                  cloudConnected = true;
+                  updateSyncPill();
+                }
+                settled = true;
+
                 if (!snap.exists()) return;
                 const remote = normalizeHousehold(snap.data());
                 if (!remote) return;
                 const inJoinGrace = Date.now() < localJoinUntil;
                 const merged = mergeHouseholdState(household, remote);
                 if (!activeMemberId || !merged.members.some((m) => m.id === activeMemberId)) {
-                  const remembered = getRememberedMemberForCode(joinCode);
+                  const remembered = getRememberedMemberForCode(normalizedCode);
                   if (remembered && merged.members.some((m) => m.id === remembered)) activeMemberId = remembered;
                   else if (pendingJoinMember && merged.members.some((m) => m.id === pendingJoinMember.id)) activeMemberId = pendingJoinMember.id;
                 }
@@ -1240,26 +1302,45 @@
                 if (inJoinGrace || missingLocalMember) {
                   household = merged;
                   safeSet(STORAGE_HOUSE_KEY, JSON.stringify(household));
-                  if (activeMemberId) { safeSet(STORAGE_ACTIVE_KEY, activeMemberId); rememberMemberForCode(joinCode, activeMemberId); }
-                  setDoc(firestoreDocRef, household, { merge: true }).catch(() => {});
+                  if (activeMemberId) { safeSet(STORAGE_ACTIVE_KEY, activeMemberId); rememberMemberForCode(normalizedCode, activeMemberId); }
+                  setDoc(docRef, household, { merge: true }).catch(() => {});
                   renderAll();
                   return;
                 }
                 if (!household || (remote.updatedAt || 0) >= (household.updatedAt || 0)) {
                   household = merged;
                   safeSet(STORAGE_HOUSE_KEY, JSON.stringify(household));
-                  if (activeMemberId) { safeSet(STORAGE_ACTIVE_KEY, activeMemberId); rememberMemberForCode(joinCode, activeMemberId); }
+                  if (activeMemberId) { safeSet(STORAGE_ACTIVE_KEY, activeMemberId); rememberMemberForCode(normalizedCode, activeMemberId); }
                   pendingJoinMember = null;
+                  activeJoinContext = null;
                   renderAll();
                   evaluatePushAlerts();
                 }
-              }, () => { cloudConnected = false; updateSyncPill(); });
+              }, (err) => {
+                if (generation !== cloudSyncGeneration) return;
+                console.warn('[Scrub Hub] onSnapshot error:', err && err.code, err && err.message);
+                cloudConnected = false;
+                updateSyncPill();
+                scheduleCloudRetry(normalizedCode, activeJoinContext);
+              });
+
+              unsubscribeSnap = unsub;
+              if (!settled && generation === cloudSyncGeneration) {
+                firestoreDocRef = docRef;
+                firestoreSetDoc = setDoc;
+                cloudConnected = true;
+                cloudRetryAttempt = 0;
+                updateSyncPill();
+              }
             })()]);
           };
 
-          runSync().catch(() => {
+          runSync().catch((err) => {
+            if (generation !== cloudSyncGeneration) return;
+            console.warn('[Scrub Hub] Cloud sync attempt failed:', err && err.code, err && err.message);
             cloudConnected = false;
             updateSyncPill();
+            scheduleCloudRetry(normalizedCode, activeJoinContext);
           });
         }
 
@@ -1743,6 +1824,10 @@
           }
           $('settings-leave-house').addEventListener('click', () => {
             const code = household.joinCode;
+            cloudSyncGeneration += 1;
+            clearCloudRetryTimer();
+            activeSyncCode = null;
+            activeJoinContext = null;
             if (unsubscribeSnap) { try { unsubscribeSnap(); } catch (_) {} unsubscribeSnap = null; }
             cloudConnected = false; firestoreDocRef = null; firestoreSetDoc = null;
             household = null; activeMemberId = null; pendingJoinMember = null;
@@ -1981,8 +2066,13 @@
         document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.nav)));
         $('fab-add-chore').addEventListener('click', () => openChoreModal(null));
         $('sync-pill').addEventListener('click', () => {
-          if (!cloudConnected && household) { showToast('Retrying cloud sync...'); initCloudSync(household.joinCode); }
-          else showToast('Connected & syncing in real time');
+          if (!cloudConnected && household) {
+            cloudRetryAttempt = 0;
+            showToast('Retrying cloud sync...');
+            initCloudSync(household.joinCode, activeJoinContext, { isRetry: false });
+          } else if (household) {
+            showToast('Cloud sync active');
+          }
         });
 
         // ==================== BOOTSTRAP ====================
