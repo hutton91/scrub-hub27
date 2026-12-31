@@ -576,6 +576,58 @@
     </form>
   </div>
 
+  <!-- ==================== COMPLETE FOR OTHER MODAL ==================== -->
+  <div id="complete-other-modal" class="modal-backdrop hidden">
+    <form id="complete-other-form" class="modal-sheet">
+      <div class="row-between" style="margin-bottom:10px;">
+        <h2 id="complete-other-title" style="margin:0; font-size:18px; font-weight:800;">Complete Chore</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="close-complete-other-modal">✕</button>
+      </div>
+      <p id="complete-other-sub" class="card-sub" style="margin-bottom:12px;"></p>
+
+      <div class="field">
+        <label>Who gets the points?</label>
+        <div class="segmented-tabs" id="complete-credit-tabs">
+          <button type="button" class="seg-btn active" data-credit-mode="assignee" id="credit-assignee-btn">Assignee</button>
+          <button type="button" class="seg-btn" data-credit-mode="self" id="credit-self-btn">Me</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Assignee after completing</label>
+        <div id="complete-assignee-mode-box" class="list-stack" style="gap:8px;">
+          <label class="toggle-row" style="margin:0; cursor:pointer;">
+            <div>
+              <span id="keep-assignee-label">Keep current assignee</span>
+              <small>Leave the turn where it is</small>
+            </div>
+            <input type="radio" name="assigneeAction" value="keep" checked />
+          </label>
+          <label class="toggle-row" id="rotate-assignee-row" style="margin:0; cursor:pointer;">
+            <div>
+              <span>Rotate to next person</span>
+              <small>Advance to the next housemate in rotation</small>
+            </div>
+            <input type="radio" name="assigneeAction" value="rotate" />
+          </label>
+          <label class="toggle-row" style="margin:0; cursor:pointer;">
+            <div>
+              <span>Change assignee</span>
+              <small>Pick someone else or Anyone</small>
+            </div>
+            <input type="radio" name="assigneeAction" value="change" />
+          </label>
+        </div>
+        <select id="complete-new-assignee-select" class="select hidden" style="margin-top:8px;"></select>
+      </div>
+
+      <div class="row" style="margin-top:14px;">
+        <button type="button" class="btn btn-secondary" id="cancel-complete-other-btn">Cancel</button>
+        <button type="submit" class="btn btn-primary" style="flex:1;">Confirm &amp; Complete</button>
+      </div>
+    </form>
+  </div>
+
   <!-- ==================== INVITE VIA EMAIL MODAL ==================== -->
   <div id="invite-modal" class="modal-backdrop hidden">
     <div class="modal-sheet">
@@ -1058,6 +1110,8 @@
         let activeFilter = 'All';
         let purchasedExpanded = false;
         let editingShopId = null;
+        let pendingCompleteChoreId = null;
+        let pendingCreditMode = 'assignee';
         let cloudConnected = false;
         let firestoreDocRef = null;
         let firestoreSetDoc = null;
@@ -1541,6 +1595,11 @@
           saveHousehold(); renderAll();
         }
 
+        function getChoreCurrentAssignee(chore) {
+          if (!chore || !Array.isArray(chore.assignees) || !chore.assignees.length) return null;
+          return getMemberById(chore.rotate ? chore.currentAssigneeId : chore.assignees[0]) || getMemberById(chore.assignees[0]);
+        }
+
         function renderChores() {
           const me = getActiveMember();
           if (!household || !me) return;
@@ -1566,65 +1625,191 @@
             const freqLabel = normalizeFrequency(c.frequency);
             let assignHtml = `<button type="button" class="assign-pill badge-muted" data-edit-chore="${c.id}">Anyone</button>`;
             if (c.assignees.length > 0) {
-              const cur = getMemberById(c.rotate ? c.currentAssigneeId : c.assignees[0]) || getMemberById(c.assignees[0]);
+              const cur = getChoreCurrentAssignee(c);
               const label = cur && cur.id === me.id ? 'Your turn' : `${cur ? cur.name : 'Member'}'s turn`;
               assignHtml = `<button type="button" class="assign-pill" data-edit-chore="${c.id}" style="background:${escapeHtml(cur ? cur.color : '#4F46E5')};color:#fff;">${escapeHtml(label)}</button>`;
               if (c.rotate && c.assignees.length > 1) assignHtml += `<span class="badge badge-muted">↻ ${c.assignees.length}</span>`;
             }
             const doneBadge = done ? `<span class="badge badge-green">Done</span>` : '';
-            return `<div class="chore-card ${done ? 'done' : ''}"><div class="chore-icon">${escapeHtml(c.icon || '✅')}</div><div class="chore-body"><div class="chore-name">${escapeHtml(c.name)}</div><div class="chore-meta">${doneBadge}<button type="button" class="pts-pill" data-edit-chore="${c.id}">+${c.points} pts ✎</button><span class="badge badge-muted">${escapeHtml(freqLabel)}</span>${assignHtml}</div></div><button type="button" class="complete-btn" data-complete-chore="${c.id}" title="${done ? 'Complete again' : 'Complete chore'}">✓</button></div>`;
+            const doneStyle = done ? 'opacity:0.62;' : '';
+            const nameStyle = done ? 'text-decoration:line-through;color:var(--text-muted);' : '';
+            return `<div class="chore-card ${done ? 'done' : ''}" style="${doneStyle}"><div class="chore-icon">${escapeHtml(c.icon || '✅')}</div><div class="chore-body"><div class="chore-name" style="${nameStyle}">${escapeHtml(c.name)}</div><div class="chore-meta">${doneBadge}<button type="button" class="pts-pill" data-edit-chore="${c.id}">+${c.points} pts ✎</button><span class="badge badge-muted">${escapeHtml(freqLabel)}</span>${assignHtml}</div></div><button type="button" class="complete-btn" data-complete-chore="${c.id}" title="${done ? 'Complete again' : 'Complete chore'}">✓</button></div>`;
           }).join('');
           listEl.querySelectorAll('[data-edit-chore]').forEach((b) => b.addEventListener('click', () => openChoreModal(b.dataset.editChore)));
           listEl.querySelectorAll('[data-complete-chore]').forEach((b) => b.addEventListener('click', () => completeChore(b.dataset.completeChore)));
+        }
+
+        function openCompleteOtherModal(chore, currentAssignee) {
+          const me = getActiveMember();
+          pendingCompleteChoreId = chore.id;
+          pendingCreditMode = 'assignee';
+
+          $('complete-other-title').textContent = `${chore.icon || '✅'} ${chore.name}`;
+          $('complete-other-sub').textContent = `Assigned to ${currentAssignee.name} (+${chore.points} pts). Choose how to record this completion:`;
+
+          $('credit-assignee-btn').textContent = `For ${currentAssignee.name}`;
+          $('credit-self-btn').textContent = `Take points (${me.name})`;
+          $('credit-assignee-btn').classList.add('active');
+          $('credit-self-btn').classList.remove('active');
+
+          $('keep-assignee-label').textContent = `Keep ${currentAssignee.name}`;
+          $('rotate-assignee-row').classList.toggle('hidden', !chore.rotate && household.members.length < 2);
+
+          const keepRadio = document.querySelector('input[name="assigneeAction"][value="keep"]');
+          if (keepRadio) keepRadio.checked = true;
+
+          const sel = $('complete-new-assignee-select');
+          sel.classList.add('hidden');
+          sel.innerHTML = `<option value="">Anyone</option>` + household.members
+            .map((m) => `<option value="${escapeHtml(m.id)}" ${m.id === currentAssignee.id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`)
+            .join('');
+
+          $('complete-other-modal').classList.remove('hidden');
+        }
+
+        function closeCompleteOtherModal() {
+          pendingCompleteChoreId = null;
+          $('complete-other-modal').classList.add('hidden');
+        }
+
+        function applyChoreCompletion(choreId, opts = {}) {
+          const me = getActiveMember();
+          const chore = household.chores.find((c) => c.id === choreId);
+          if (!me || !chore) return;
+
+          const currentAssignee = getChoreCurrentAssignee(chore);
+          const recipient = (opts.creditMode === 'assignee' && currentAssignee) ? currentAssignee : me;
+
+          const ptsEarned = Math.max(0, Number(chore.points || 0));
+          const prevAssigneeId = chore.currentAssigneeId || null;
+          const prevAssignees = [...(chore.assignees || [])];
+          const prevRotate = Boolean(chore.rotate);
+          const prevLastCompletedAt = chore.lastCompletedAt || null;
+          const nowTs = Date.now();
+          chore.lastCompletedAt = nowTs;
+
+          let nextMemberName = null;
+          const action = opts.assigneeAction || (chore.rotate ? 'rotate' : 'keep');
+
+          if (action === 'rotate') {
+            const pool = chore.assignees.length >= 2
+              ? chore.assignees.filter((id) => getMemberById(id))
+              : household.members.map((m) => m.id);
+            if (pool.length > 1) {
+              const nextId = pool[(pool.indexOf(prevAssigneeId) + 1) % pool.length];
+              chore.currentAssigneeId = nextId;
+              nextMemberName = getMemberById(nextId)?.name || null;
+            }
+          } else if (action === 'change') {
+            const chosenId = opts.newAssigneeId || null;
+            if (chosenId) {
+              if (!chore.assignees.includes(chosenId)) chore.assignees.push(chosenId);
+              chore.currentAssigneeId = chosenId;
+              nextMemberName = getMemberById(chosenId)?.name || null;
+            } else {
+              chore.assignees = [];
+              chore.currentAssigneeId = null;
+              nextMemberName = 'Anyone';
+            }
+          }
+
+          const entry = {
+            id: uid('hist'),
+            choreId: chore.id,
+            choreName: chore.name,
+            choreIcon: chore.icon || '✅',
+            points: ptsEarned,
+            memberId: recipient.id,
+            memberName: recipient.name,
+            memberColor: recipient.color,
+            recordedById: me.id,
+            timestamp: nowTs,
+            prevAssigneeId,
+            prevAssignees,
+            prevRotate,
+            prevLastCompletedAt,
+            rotatedToName: nextMemberName
+          };
+
+          household.history.unshift(entry);
+          if (household.history.length > 100) household.history.pop();
+          recipient.points = Math.max(0, Number(recipient.points || 0)) + ptsEarned;
+          reconcileScoresFromHistory(household);
+          saveHousehold();
+
+          if (household.joinCode) {
+            notifPrefs.lastRanksByCode[household.joinCode] = computeMemberRank(household, me.id);
+            saveNotifPrefs();
+          }
+          renderAll();
+
+          const creditNote = recipient.id === me.id ? ' (points to you)' : ` (for ${recipient.name})`;
+          showToast(
+            nextMemberName
+              ? `+${ptsEarned} pts${creditNote} • Next up: ${nextMemberName}`
+              : `+${ptsEarned} pts${creditNote} for ${chore.name}!`,
+            entry.id
+          );
         }
 
         function completeChore(choreId) {
           const me = getActiveMember();
           const chore = household.chores.find((c) => c.id === choreId);
           if (!me || !chore) return;
-          const ptsEarned = Math.max(0, Number(chore.points || 0));
-          const prevAssigneeId = chore.currentAssigneeId || null;
-          const prevLastCompletedAt = chore.lastCompletedAt || null;
-          const nowTs = Date.now();
-          chore.lastCompletedAt = nowTs;
-          let nextMemberName = null;
-          if (chore.rotate) {
-            const pool = chore.assignees.length >= 2 ? chore.assignees.filter((id) => getMemberById(id)) : household.members.map((m) => m.id);
-            if (pool.length > 1) {
-              const nextId = pool[(pool.indexOf(prevAssigneeId) + 1) % pool.length];
-              chore.currentAssigneeId = nextId;
-              nextMemberName = getMemberById(nextId)?.name || null;
-            }
+          const currentAssignee = getChoreCurrentAssignee(chore);
+          if (currentAssignee && currentAssignee.id !== me.id) {
+            openCompleteOtherModal(chore, currentAssignee);
+            return;
           }
-          const entry = {
-            id: uid('hist'), choreId: chore.id, choreName: chore.name, choreIcon: chore.icon || '✅',
-            points: ptsEarned, memberId: me.id, memberName: me.name, memberColor: me.color,
-            timestamp: nowTs, prevAssigneeId, prevLastCompletedAt, rotatedToName: nextMemberName
-          };
-          household.history.unshift(entry);
-          if (household.history.length > 100) household.history.pop();
-          me.points = Math.max(0, Number(me.points || 0)) + ptsEarned;
-          reconcileScoresFromHistory(household);
-          saveHousehold();
-          if (household.joinCode) {
-            notifPrefs.lastRanksByCode[household.joinCode] = computeMemberRank(household, me.id);
-            saveNotifPrefs();
-          }
-          renderAll();
-          showToast(nextMemberName ? `+${ptsEarned} pts • Next up: ${nextMemberName} ↻` : `+${ptsEarned} pts for ${chore.name}!`, entry.id);
+          applyChoreCompletion(choreId, {
+            creditMode: 'self',
+            assigneeAction: chore.rotate ? 'rotate' : 'keep'
+          });
         }
+
+        $('credit-assignee-btn').addEventListener('click', () => {
+          pendingCreditMode = 'assignee';
+          $('credit-assignee-btn').classList.add('active');
+          $('credit-self-btn').classList.remove('active');
+        });
+        $('credit-self-btn').addEventListener('click', () => {
+          pendingCreditMode = 'self';
+          $('credit-self-btn').classList.add('active');
+          $('credit-assignee-btn').classList.remove('active');
+        });
+        document.querySelectorAll('input[name="assigneeAction"]').forEach((r) => {
+          r.addEventListener('change', () => {
+            $('complete-new-assignee-select').classList.toggle('hidden', r.value !== 'change');
+          });
+        });
+        $('close-complete-other-modal').addEventListener('click', closeCompleteOtherModal);
+        $('cancel-complete-other-btn').addEventListener('click', closeCompleteOtherModal);
+        $('complete-other-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (!pendingCompleteChoreId) return;
+          const action = document.querySelector('input[name="assigneeAction"]:checked')?.value || 'keep';
+          const newAssigneeId = $('complete-new-assignee-select').value || null;
+          const id = pendingCompleteChoreId;
+          closeCompleteOtherModal();
+          applyChoreCompletion(id, { creditMode: pendingCreditMode, assigneeAction: action, newAssigneeId });
+        });
 
         function undoHistoryEntry(entryId) {
           const me = getActiveMember();
           const idx = household.history.findIndex((h) => h.id === entryId);
           if (!me || idx === -1) return;
           const entry = household.history[idx];
-          if (entry.memberId !== me.id) { showToast(`Only ${entry.memberName} can undo this chore`); return; }
+          if (entry.memberId !== me.id && entry.recordedById !== me.id) {
+            showToast(`Only ${entry.memberName} can undo this chore`);
+            return;
+          }
           const owner = getMemberById(entry.memberId);
           if (owner) owner.points = Math.max(0, (owner.points || 0) - Number(entry.points || 0));
           const chore = household.chores.find((c) => c.id === entry.choreId);
           if (chore) {
             if (entry.prevAssigneeId !== undefined) chore.currentAssigneeId = entry.prevAssigneeId;
+            if (entry.prevAssignees !== undefined) chore.assignees = [...entry.prevAssignees];
+            if (entry.prevRotate !== undefined) chore.rotate = entry.prevRotate;
             if (entry.prevLastCompletedAt !== undefined) chore.lastCompletedAt = entry.prevLastCompletedAt;
           }
           household.history.splice(idx, 1);
@@ -1736,7 +1921,10 @@
           const me = getActiveMember();
           if (!household || !me) return;
           if (!household.history.length) { el.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);font-size:13px;">No completed chores yet.</div>`; return; }
-          el.innerHTML = household.history.map((h) => `<div class="card" style="padding:12px 14px;"><div class="row-between"><div class="row" style="min-width:0;"><div class="avatar" style="width:36px;height:36px;font-size:12px;background:${escapeHtml(h.memberColor || '#4F46E5')};">${escapeHtml(getInitials(h.memberName))}</div><div style="min-width:0;"><div style="font-size:14px;font-weight:700;">${escapeHtml(h.choreIcon)} ${escapeHtml(h.choreName)}</div><div style="font-size:12px;color:var(--text-muted);">${escapeHtml(h.memberName)} • +${h.points} pts • ${formatTimeAgo(h.timestamp)}</div></div></div>${h.memberId === me.id ? `<button type="button" class="btn btn-secondary btn-sm" data-undo-hist="${h.id}">Undo</button>` : ''}</div></div>`).join('');
+          el.innerHTML = household.history.map((h) => {
+            const canUndo = h.memberId === me.id || h.recordedById === me.id;
+            return `<div class="card" style="padding:12px 14px;"><div class="row-between"><div class="row" style="min-width:0;"><div class="avatar" style="width:36px;height:36px;font-size:12px;background:${escapeHtml(h.memberColor || '#4F46E5')};">${escapeHtml(getInitials(h.memberName))}</div><div style="min-width:0;"><div style="font-size:14px;font-weight:700;">${escapeHtml(h.choreIcon)} ${escapeHtml(h.choreName)}</div><div style="font-size:12px;color:var(--text-muted);">${escapeHtml(h.memberName)} • +${h.points} pts • ${formatTimeAgo(h.timestamp)}</div></div></div>${canUndo ? `<button type="button" class="btn btn-secondary btn-sm" data-undo-hist="${h.id}">Undo</button>` : ''}</div></div>`;
+          }).join('');
           el.querySelectorAll('[data-undo-hist]').forEach((b) => b.addEventListener('click', () => undoHistoryEntry(b.dataset.undoHist)));
         }
 
@@ -2058,6 +2246,7 @@
             cloudConnected = false; firestoreDocRef = null; firestoreSetDoc = null;
             household = null; activeMemberId = null; pendingJoinMember = null;
             editingShopId = null;
+            pendingCompleteChoreId = null;
             currentTab = 'chores';
             safeRemove(STORAGE_HOUSE_KEY); safeRemove(STORAGE_ACTIVE_KEY);
             try { window.sessionStorage.removeItem(STORAGE_TAB_KEY); } catch (_) {}
