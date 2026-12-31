@@ -1051,7 +1051,8 @@
         let modalIcon = CHORE_ICONS[0];
         let modalAssignees = [];
 
-        function mergeMembersById(localMembers = [], remoteMembers = []) {
+        function mergeMembersById(localMembers = [], remoteMembers = [], opts = {}) {
+          const resetWins = Boolean(opts.resetWins);
           const map = new Map();
           const upsert = (m) => {
             if (!m || !m.id) return;
@@ -1063,7 +1064,9 @@
                 ...prev,
                 ...m,
                 isAdmin: Boolean(prev.isAdmin || m.isAdmin),
-                points: Math.max(0, Number(prev.points || 0), Number(m.points || 0))
+                points: resetWins
+                  ? Math.max(0, Number(m.points || 0))
+                  : Math.max(0, Number(prev.points || 0), Number(m.points || 0))
               });
             }
           };
@@ -1074,21 +1077,25 @@
 
         function reconcileScoresFromHistory(h) {
           if (!h || !Array.isArray(h.members)) return h;
+          h.scoresResetAt = Number(h.scoresResetAt || 0);
           h.members = mergeMembersById([], h.members);
+          const resetAt = h.scoresResetAt;
           const credits = new Map();
           (Array.isArray(h.history) ? h.history : []).forEach((entry) => {
             if (!entry || !entry.memberId) return;
+            if (resetAt && Number(entry.timestamp || 0) <= resetAt) return;
             credits.set(entry.memberId, (credits.get(entry.memberId) || 0) + Math.max(0, Number(entry.points || 0)));
           });
           h.members.forEach((m) => {
             const c = credits.get(m.id) || 0;
-            if (c > Number(m.points || 0)) m.points = c;
+            if (!resetAt && c > Number(m.points || 0)) m.points = c;
           });
           return h;
         }
 
         function normalizeHousehold(h) {
           if (!h) return null;
+          h.scoresResetAt = Number(h.scoresResetAt || 0);
           h.members = Array.isArray(h.members) ? h.members : [];
           h.chores = Array.isArray(h.chores) ? h.chores : [];
           h.shopping = Array.isArray(h.shopping) ? h.shopping : [];
@@ -1116,12 +1123,26 @@
           if (!localH) return remote;
           if (!remote) return normalizeHousehold(localH);
           const local = normalizeHousehold(localH);
+          const localReset = Number(local.scoresResetAt || 0);
+          const remoteReset = Number(remote.scoresResetAt || 0);
+          const effectiveReset = Math.max(localReset, remoteReset);
           const remoteNewer = (remote.updatedAt || 0) >= (local.updatedAt || 0);
           const base = remoteNewer ? remote : local;
-          const mergedMembers = mergeMembersById(local.members, remote.members);
+
+          let mergedMembers;
+          if (remoteReset > localReset) {
+            mergedMembers = remote.members.map((m) => ({ ...m, points: Math.max(0, Number(m.points || 0)) }));
+          } else if (localReset > remoteReset) {
+            mergedMembers = local.members.map((m) => ({ ...m, points: Math.max(0, Number(m.points || 0)) }));
+          } else {
+            mergedMembers = mergeMembersById(local.members, remote.members, { resetWins: effectiveReset > 0 });
+          }
+
           const mergedHistory = mergeById(local.history, remote.history)
+            .filter((entry) => !effectiveReset || Number(entry.timestamp || 0) > effectiveReset)
             .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
             .slice(0, 100);
+
           const merged = normalizeHousehold({
             ...base,
             id: remote.id || local.id,
@@ -1133,7 +1154,8 @@
             history: mergedHistory,
             pendingInvites: remoteNewer ? remote.pendingInvites : local.pendingInvites,
             pendingApprovals: remoteNewer ? remote.pendingApprovals : local.pendingApprovals,
-            updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0)
+            scoresResetAt: effectiveReset,
+            updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0, effectiveReset)
           });
           return reconcileScoresFromHistory(merged);
         }
@@ -1353,7 +1375,9 @@
                   renderAll();
                   return;
                 }
-                if (!household || (remote.updatedAt || 0) >= (household.updatedAt || 0)) {
+                const localReset = Number(household?.scoresResetAt || 0);
+                const remoteReset = Number(remote.scoresResetAt || 0);
+                if (!household || (remote.updatedAt || 0) >= (household.updatedAt || 0) || remoteReset > localReset) {
                   household = merged;
                   safeSet(STORAGE_HOUSE_KEY, JSON.stringify(household));
                   if (activeMemberId) { safeSet(STORAGE_ACTIVE_KEY, activeMemberId); rememberMemberForCode(normalizedCode, activeMemberId); }
@@ -1868,9 +1892,24 @@
           if (resetBtn) {
             resetBtn.addEventListener('click', () => {
               if (!isActiveAdmin()) return;
+              const resetAt = Date.now();
+              household.scoresResetAt = resetAt;
               household.members.forEach((m) => { m.points = 0; });
               household.history = [];
-              saveHousehold(); renderAll(); showToast('All scores reset to 0');
+              household.updatedAt = resetAt;
+              safeSet(STORAGE_HOUSE_KEY, JSON.stringify(household));
+              if (cloudConnected && firestoreDocRef && firestoreSetDoc) {
+                firestoreSetDoc(firestoreDocRef, {
+                  members: household.members,
+                  history: [],
+                  scoresResetAt: resetAt,
+                  updatedAt: resetAt
+                }, { merge: true }).catch((err) => {
+                  console.warn('[Scrub Hub] reset setDoc failed:', err && err.code, err && err.message);
+                });
+              }
+              renderAll();
+              showToast('All scores reset to 0');
             });
           }
           $('settings-leave-house').addEventListener('click', () => {
@@ -2055,6 +2094,7 @@
               history: [],
               pendingInvites: [],
               pendingApprovals: [],
+              scoresResetAt: 0,
               updatedAt: Date.now()
             });
             activeMemberId = creatorId;
@@ -2089,7 +2129,8 @@
             household = normalizeHousehold({
               id: uid('hh'), name: `Household ${code}`, joinCode: code,
               members: [newMember], chores: buildStarterChores(newMemberId),
-              shopping: [], history: [], pendingInvites: [], pendingApprovals: [], updatedAt: Date.now()
+              shopping: [], history: [], pendingInvites: [], pendingApprovals: [],
+              scoresResetAt: 0, updatedAt: Date.now()
             });
           }
           activeMemberId = newMemberId;
