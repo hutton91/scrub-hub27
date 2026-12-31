@@ -570,6 +570,7 @@
         <select id="chore-turn-select" class="select"></select>
       </div>
       <div class="row" style="margin-top:14px;">
+        <button id="clear-chore-done-btn" type="button" class="btn btn-secondary hidden">Undo Done</button>
         <button id="delete-chore-btn" type="button" class="btn btn-danger hidden">Delete</button>
         <button id="save-chore-btn" type="submit" class="btn btn-primary" style="flex:1;">Save Chore</button>
       </div>
@@ -1232,15 +1233,11 @@
             if (!r) return l;
             if (!l) return r;
             const choreBase = remoteNewer ? r : l;
-            const localCompleted = Number(l.lastCompletedAt || 0);
-            const remoteCompleted = Number(r.lastCompletedAt || 0);
-            const newestCompleted = Math.max(localCompleted, remoteCompleted) || null;
+            const baseCompleted = Number(choreBase.lastCompletedAt || 0);
+            const clearedByReset = effectiveReset && baseCompleted <= effectiveReset;
             return {
               ...choreBase,
-              lastCompletedAt: newestCompleted,
-              currentAssigneeId: newestCompleted && localCompleted >= remoteCompleted
-                ? l.currentAssigneeId
-                : choreBase.currentAssigneeId
+              lastCompletedAt: clearedByReset ? null : (baseCompleted || null)
             };
           });
 
@@ -2219,12 +2216,14 @@
               const resetAt = Date.now();
               household.scoresResetAt = resetAt;
               household.members.forEach((m) => { m.points = 0; });
+              household.chores.forEach((c) => { c.lastCompletedAt = null; });
               household.history = [];
               household.updatedAt = resetAt;
               safeSet(STORAGE_HOUSE_KEY, JSON.stringify(household));
               if (cloudConnected && firestoreDocRef && firestoreSetDoc) {
                 firestoreSetDoc(firestoreDocRef, {
                   members: household.members,
+                  chores: household.chores,
                   history: [],
                   scoresResetAt: resetAt,
                   updatedAt: resetAt
@@ -2233,7 +2232,7 @@
                 });
               }
               renderAll();
-              showToast('All scores reset to 0');
+              showToast('All scores reset to 0 & chores reactivated');
             });
           }
           $('settings-leave-house').addEventListener('click', () => {
@@ -2321,6 +2320,7 @@
           const chore = choreId ? household.chores.find((c) => c.id === choreId) : null;
           $('chore-modal-title').textContent = chore ? 'Edit Chore' : 'Add Chore';
           $('chore-approval-notice').classList.toggle('hidden', isActiveAdmin());
+          $('clear-chore-done-btn').classList.toggle('hidden', !(chore && isChoreCompletedForCycle(chore)));
           $('delete-chore-btn').classList.toggle('hidden', !(isActiveAdmin() && chore));
           $('chore-name-input').value = chore ? chore.name : '';
           $('chore-points-input').value = chore ? chore.points : 15;
@@ -2356,6 +2356,15 @@
             household.pendingApprovals.unshift({ id: uid('req'), type: editingChoreId ? 'edit' : 'create', targetChoreId: editingChoreId, requestedBy: getActiveMember().id, timestamp: Date.now(), payload });
           }
           $('chore-modal').classList.add('hidden'); saveHousehold(); renderAll();
+        });
+        $('clear-chore-done-btn').addEventListener('click', () => {
+          const chore = household.chores.find((c) => c.id === editingChoreId);
+          if (!chore) return;
+          chore.lastCompletedAt = null;
+          $('chore-modal').classList.add('hidden');
+          saveHousehold();
+          renderAll();
+          showToast(`"${chore.name}" is active again`);
         });
         $('delete-chore-btn').addEventListener('click', () => {
           household.chores = household.chores.filter((c) => c.id !== editingChoreId);
