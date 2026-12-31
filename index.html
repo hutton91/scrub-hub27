@@ -1169,6 +1169,27 @@
             mergedMembers = mergeMembersById(local.members, remote.members, { resetWins: effectiveReset > 0 });
           }
 
+          const localChoreMap = new Map((local.chores || []).map((c) => [c.id, c]));
+          const remoteChoreMap = new Map((remote.chores || []).map((c) => [c.id, c]));
+          const choreIds = new Set([...localChoreMap.keys(), ...remoteChoreMap.keys()]);
+          const mergedChores = Array.from(choreIds).map((id) => {
+            const l = localChoreMap.get(id);
+            const r = remoteChoreMap.get(id);
+            if (!r) return l;
+            if (!l) return r;
+            const choreBase = remoteNewer ? r : l;
+            const localCompleted = Number(l.lastCompletedAt || 0);
+            const remoteCompleted = Number(r.lastCompletedAt || 0);
+            const newestCompleted = Math.max(localCompleted, remoteCompleted) || null;
+            return {
+              ...choreBase,
+              lastCompletedAt: newestCompleted,
+              currentAssigneeId: newestCompleted && localCompleted >= remoteCompleted
+                ? l.currentAssigneeId
+                : choreBase.currentAssigneeId
+            };
+          });
+
           const mergedHistory = mergeById(local.history, remote.history)
             .filter((entry) => !effectiveReset || Number(entry.timestamp || 0) > effectiveReset)
             .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
@@ -1180,7 +1201,7 @@
             joinCode: remote.joinCode || local.joinCode,
             name: remoteNewer ? (remote.name || local.name) : (local.name || remote.name),
             members: mergedMembers,
-            chores: remoteNewer ? remote.chores : local.chores,
+            chores: mergedChores,
             shopping: mergeById(local.shopping, remote.shopping),
             history: mergedHistory,
             pendingInvites: remoteNewer ? remote.pendingInvites : local.pendingInvites,
