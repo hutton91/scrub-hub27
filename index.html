@@ -639,6 +639,7 @@
         const STORAGE_MEMBER_MAP_KEY = 'scrubhub_member_by_code_v1';
         const STORAGE_NOTIF_PREFS_KEY = 'scrubhub_notif_prefs_v1';
         const STORAGE_DEVICE_ID_KEY = 'scrubhub_device_id_v1';
+        const STORAGE_TAB_KEY = 'scrubhub_active_tab_v1';
         const THEME_KEY = 'scrubhub_theme';
 
         // One-time automatic migration from legacy flatmate_* keys
@@ -1942,12 +1943,18 @@
           renderTopBar(); renderScoreboard(); renderApprovals(); renderChores(); renderShopping(); renderHistory(); renderSettings();
           switchTab(currentTab);
         }
+        const savedTab = safeGet(STORAGE_TAB_KEY);
+          if (['chores', 'shopping', 'history', 'settings'].includes(savedTab)) {
+          currentTab = savedTab;
+          }  
         function switchTab(tab) {
-          currentTab = tab;
-          ['chores', 'shopping', 'history', 'settings'].forEach((t) => $(`tab-${t}`).classList.toggle('hidden', t !== tab));
-          document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === tab));
-          $('fab-add-chore').classList.toggle('hidden', tab !== 'chores');
-          if (tab === 'settings') renderSettings();
+          const validTabs = ['chores', 'shopping', 'history', 'settings'];
+          currentTab = validTabs.includes(tab) ? tab : 'chores';
+          safeSet(STORAGE_TAB_KEY, currentTab);
+          validTabs.forEach((t) => $(`tab-${t}`).classList.toggle('hidden', t !== currentTab));
+          document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === currentTab));
+          $('fab-add-chore').classList.toggle('hidden', currentTab !== 'chores');
+          if (currentTab === 'settings') renderSettings();
         }
 
         // ==================== CHORE MODAL ====================
