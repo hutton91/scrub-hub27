@@ -267,6 +267,9 @@
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
       padding: 13px 14px; display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow);
     }
+    .chore-card.done { opacity: 0.62; }
+    .chore-card.done .chore-name { text-decoration: line-through; color: var(--text-muted); }
+    .chore-card.done .complete-btn { background: var(--green-bg); color: var(--green-text); border-color: var(--green-text); }
     .chore-icon {
       width: 44px; height: 44px; border-radius: 14px; background: var(--surface-2);
       display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0;
@@ -645,6 +648,18 @@
           if (freq === 'Bi-weekly' || freq === 'Biweekly' || freq === 'bi-weekly') return 'Fortnightly';
           return FREQ_FILTERS.slice(2).includes(freq) ? freq : 'Weekly';
         }
+        function getDueIntervalMs(freq) {
+          const f = normalizeFrequency(freq);
+          if (f === 'Daily') return 24 * 60 * 60 * 1000;
+          if (f === 'Weekly') return 7 * 24 * 60 * 60 * 1000;
+          if (f === 'Fortnightly') return 14 * 24 * 60 * 60 * 1000;
+          return 0; // "As Needed" stays active
+        }
+        function isChoreCompletedForCycle(chore) {
+          const interval = getDueIntervalMs(chore.frequency);
+          if (!interval || !chore.lastCompletedAt) return false;
+          return (Date.now() - Number(chore.lastCompletedAt)) < interval;
+        }
 
         const STORAGE_HOUSE_KEY = 'scrubhub_household_v1';
         const STORAGE_ACTIVE_KEY = 'scrubhub_active_member_v1';
@@ -735,14 +750,14 @@
         }
         function buildStarterChores(creatorId) {
           return [
-            { id: uid('ch'), name: 'Empty dishwasher', points: 15, icon: '🍽️', frequency: 'Daily', assignees: [creatorId], currentAssigneeId: creatorId, rotate: true },
-            { id: uid('ch'), name: 'Take out rubbish & recycling', points: 15, icon: '🗑️', frequency: 'Weekly', assignees: [creatorId], currentAssigneeId: creatorId, rotate: true },
-            { id: uid('ch'), name: 'Vacuum living areas', points: 25, icon: '🧹', frequency: 'Weekly', assignees: [], currentAssigneeId: null, rotate: false },
-            { id: uid('ch'), name: 'Clean bathroom & sink', points: 30, icon: '🛁', frequency: 'Weekly', assignees: [creatorId], currentAssigneeId: creatorId, rotate: true },
-            { id: uid('ch'), name: 'Wipe kitchen counters', points: 10, icon: '🧽', frequency: 'Daily', assignees: [], currentAssigneeId: null, rotate: false },
-            { id: uid('ch'), name: 'Do shared laundry / towels', points: 20, icon: '🧺', frequency: 'Weekly', assignees: [], currentAssigneeId: null, rotate: false },
-            { id: uid('ch'), name: 'Water houseplants', points: 10, icon: '🪴', frequency: 'Fortnightly', assignees: [], currentAssigneeId: null, rotate: false },
-            { id: uid('ch'), name: 'Deep clean fridge', points: 35, icon: '📦', frequency: 'As Needed', assignees: [], currentAssigneeId: null, rotate: false }
+            { id: uid('ch'), name: 'Empty dishwasher', points: 15, icon: '🍽️', frequency: 'Daily', assignees: [creatorId], currentAssigneeId: creatorId, rotate: true, lastCompletedAt: null },
+            { id: uid('ch'), name: 'Take out rubbish & recycling', points: 15, icon: '🗑️', frequency: 'Weekly', assignees: [creatorId], currentAssigneeId: creatorId, rotate: true, lastCompletedAt: null },
+            { id: uid('ch'), name: 'Vacuum living areas', points: 25, icon: '🧹', frequency: 'Weekly', assignees: [], currentAssigneeId: null, rotate: false, lastCompletedAt: null },
+            { id: uid('ch'), name: 'Clean bathroom & sink', points: 30, icon: '🛁', frequency: 'Weekly', assignees: [creatorId], currentAssigneeId: creatorId, rotate: true, lastCompletedAt: null },
+            { id: uid('ch'), name: 'Wipe kitchen counters', points: 10, icon: '🧽', frequency: 'Daily', assignees: [], currentAssigneeId: null, rotate: false, lastCompletedAt: null },
+            { id: uid('ch'), name: 'Do shared laundry / towels', points: 20, icon: '🧺', frequency: 'Weekly', assignees: [], currentAssigneeId: null, rotate: false, lastCompletedAt: null },
+            { id: uid('ch'), name: 'Water houseplants', points: 10, icon: '🪴', frequency: 'Fortnightly', assignees: [], currentAssigneeId: null, rotate: false, lastCompletedAt: null },
+            { id: uid('ch'), name: 'Deep clean fridge', points: 35, icon: '📦', frequency: 'As Needed', assignees: [], currentAssigneeId: null, rotate: false, lastCompletedAt: null }
           ];
         }
 
@@ -1121,6 +1136,7 @@
             c.frequency = normalizeFrequency(c.frequency);
             if (!Array.isArray(c.assignees)) c.assignees = c.assignedTo ? [c.assignedTo] : [];
             if (c.currentAssigneeId === undefined) c.currentAssigneeId = c.assignees[0] || null;
+            if (c.lastCompletedAt === undefined) c.lastCompletedAt = null;
           });
           reconcileScoresFromHistory(h);
           return h;
@@ -1498,7 +1514,7 @@
           const req = household.pendingApprovals[idx];
           household.pendingApprovals.splice(idx, 1);
           if (approved) {
-            if (req.type === 'create') { household.chores.push({ id: uid('ch'), ...req.payload }); showToast(`Approved "${req.payload.name}"`); }
+            if (req.type === 'create') { household.chores.push({ id: uid('ch'), lastCompletedAt: null, ...req.payload }); showToast(`Approved "${req.payload.name}"`); }
             else { const target = household.chores.find((c) => c.id === req.targetChoreId); if (target) Object.assign(target, req.payload); showToast(`Updated "${req.payload.name}"`); }
           } else showToast(`Declined "${req.payload.name}"`);
           saveHousehold(); renderAll();
@@ -1511,11 +1527,13 @@
           filtersEl.innerHTML = FREQ_FILTERS.map((f) => `<button type="button" class="chip ${activeFilter === f ? 'active' : ''}" data-filter="${f}">${f}</button>`).join('');
           filtersEl.querySelectorAll('[data-filter]').forEach((btn) => btn.addEventListener('click', () => { activeFilter = btn.dataset.filter; renderChores(); }));
 
-          const filtered = household.chores.filter((c) => {
-            if (activeFilter === 'All') return true;
-            if (activeFilter === 'My Turn') return c.rotate ? c.currentAssigneeId === me.id : c.assignees.includes(me.id);
-            return normalizeFrequency(c.frequency) === activeFilter;
-          });
+          const filtered = household.chores
+            .filter((c) => {
+              if (activeFilter === 'All') return true;
+              if (activeFilter === 'My Turn') return c.rotate ? c.currentAssigneeId === me.id : c.assignees.includes(me.id);
+              return normalizeFrequency(c.frequency) === activeFilter;
+            })
+            .sort((a, b) => Number(isChoreCompletedForCycle(a)) - Number(isChoreCompletedForCycle(b)));
 
           const listEl = $('chores-list');
           if (!filtered.length) {
@@ -1523,6 +1541,7 @@
             return;
           }
           listEl.innerHTML = filtered.map((c) => {
+            const done = isChoreCompletedForCycle(c);
             const freqLabel = normalizeFrequency(c.frequency);
             let assignHtml = `<button type="button" class="assign-pill badge-muted" data-edit-chore="${c.id}">Anyone</button>`;
             if (c.assignees.length > 0) {
@@ -1531,7 +1550,8 @@
               assignHtml = `<button type="button" class="assign-pill" data-edit-chore="${c.id}" style="background:${escapeHtml(cur ? cur.color : '#4F46E5')};color:#fff;">${escapeHtml(label)}</button>`;
               if (c.rotate && c.assignees.length > 1) assignHtml += `<span class="badge badge-muted">↻ ${c.assignees.length}</span>`;
             }
-            return `<div class="chore-card"><div class="chore-icon">${escapeHtml(c.icon || '✅')}</div><div class="chore-body"><div class="chore-name">${escapeHtml(c.name)}</div><div class="chore-meta"><button type="button" class="pts-pill" data-edit-chore="${c.id}">+${c.points} pts ✎</button><span class="badge badge-muted">${escapeHtml(freqLabel)}</span>${assignHtml}</div></div><button type="button" class="complete-btn" data-complete-chore="${c.id}" title="Complete chore">✓</button></div>`;
+            const doneBadge = done ? `<span class="badge badge-green">Done</span>` : '';
+            return `<div class="chore-card ${done ? 'done' : ''}"><div class="chore-icon">${escapeHtml(c.icon || '✅')}</div><div class="chore-body"><div class="chore-name">${escapeHtml(c.name)}</div><div class="chore-meta">${doneBadge}<button type="button" class="pts-pill" data-edit-chore="${c.id}">+${c.points} pts ✎</button><span class="badge badge-muted">${escapeHtml(freqLabel)}</span>${assignHtml}</div></div><button type="button" class="complete-btn" data-complete-chore="${c.id}" title="${done ? 'Complete again' : 'Complete chore'}">✓</button></div>`;
           }).join('');
           listEl.querySelectorAll('[data-edit-chore]').forEach((b) => b.addEventListener('click', () => openChoreModal(b.dataset.editChore)));
           listEl.querySelectorAll('[data-complete-chore]').forEach((b) => b.addEventListener('click', () => completeChore(b.dataset.completeChore)));
@@ -1543,6 +1563,9 @@
           if (!me || !chore) return;
           const ptsEarned = Math.max(0, Number(chore.points || 0));
           const prevAssigneeId = chore.currentAssigneeId || null;
+          const prevLastCompletedAt = chore.lastCompletedAt || null;
+          const nowTs = Date.now();
+          chore.lastCompletedAt = nowTs;
           let nextMemberName = null;
           if (chore.rotate) {
             const pool = chore.assignees.length >= 2 ? chore.assignees.filter((id) => getMemberById(id)) : household.members.map((m) => m.id);
@@ -1555,7 +1578,7 @@
           const entry = {
             id: uid('hist'), choreId: chore.id, choreName: chore.name, choreIcon: chore.icon || '✅',
             points: ptsEarned, memberId: me.id, memberName: me.name, memberColor: me.color,
-            timestamp: Date.now(), prevAssigneeId, rotatedToName: nextMemberName
+            timestamp: nowTs, prevAssigneeId, prevLastCompletedAt, rotatedToName: nextMemberName
           };
           household.history.unshift(entry);
           if (household.history.length > 100) household.history.pop();
@@ -1579,7 +1602,10 @@
           const owner = getMemberById(entry.memberId);
           if (owner) owner.points = Math.max(0, (owner.points || 0) - Number(entry.points || 0));
           const chore = household.chores.find((c) => c.id === entry.choreId);
-          if (chore && entry.prevAssigneeId !== undefined) chore.currentAssigneeId = entry.prevAssigneeId;
+          if (chore) {
+            if (entry.prevAssigneeId !== undefined) chore.currentAssigneeId = entry.prevAssigneeId;
+            if (entry.prevLastCompletedAt !== undefined) chore.lastCompletedAt = entry.prevLastCompletedAt;
+          }
           household.history.splice(idx, 1);
           reconcileScoresFromHistory(household);
           saveHousehold(); renderAll(); showToast(`Undid "${entry.choreName}" (-${entry.points} pts)`);
@@ -2115,7 +2141,7 @@
           };
           if (isActiveAdmin()) {
             if (editingChoreId) { const t = household.chores.find((c) => c.id === editingChoreId); if (t) Object.assign(t, payload); }
-            else household.chores.push({ id: uid('ch'), ...payload });
+            else household.chores.push({ id: uid('ch'), lastCompletedAt: null, ...payload });
           } else {
             household.pendingApprovals.unshift({ id: uid('req'), type: editingChoreId ? 'edit' : 'create', targetChoreId: editingChoreId, requestedBy: getActiveMember().id, timestamp: Date.now(), payload });
           }
