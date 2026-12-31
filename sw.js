@@ -21,8 +21,8 @@ messaging.onBackgroundMessage((payload) => {
 
   self.registration.showNotification(title, {
     body,
-    icon: './icon-192.png',
-    badge: './icon-192.png',
+    icon: './icon-192.png?v=2',
+    badge: './badge-96.png?v=2',
     tag,
     renotify: true,
     data: { url: payload.data?.url || './index.html' }
@@ -45,8 +45,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: './icon-192.png',
-      badge: './icon-192.png',
+      icon: './icon-192.png?v=2',
+      badge: './badge-96.png?v=2',
       tag: data.tag || 'scrubhub-push',
       data: { url: data.url || './index.html' }
     })
