@@ -905,12 +905,19 @@
         function fireScrubNotification(title, body, tag = 'scrubhub') {
           let delivered = false;
           if (getNotificationSupport() && Notification.permission === 'granted') {
+            const opts = {
+              body,
+              icon: './icon-192.png?v=2',
+              badge: './badge-96.png?v=2',
+              tag,
+              renotify: true
+            };
             if (swRegistration && typeof swRegistration.showNotification === 'function') {
-              swRegistration.showNotification(title, { body, tag, renotify: true }).catch(() => {});
+              swRegistration.showNotification(title, opts).catch(() => {});
               delivered = true;
             } else {
               try {
-                const n = new Notification(title, { body, tag, renotify: true });
+                const n = new Notification(title, opts);
                 n.onclick = () => { try { window.focus(); n.close(); } catch (_) {} };
                 delivered = true;
               } catch (_) { delivered = false; }
