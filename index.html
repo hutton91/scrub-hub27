@@ -165,6 +165,7 @@
       font-size: 14px; outline: none;
     }
     .input:focus, .select:focus, .textarea:focus { border-color: var(--primary); }
+    .input-sm { padding: 7px 10px; font-size: 13px; border-radius: 10px; }
     .row { display: flex; align-items: center; gap: 10px; }
     .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
@@ -205,6 +206,17 @@
       position: relative; cursor: pointer; background: var(--surface-2);
     }
     .color-picker-wrap input[type="color"] { position: absolute; inset: -6px; width: 48px; height: 48px; opacity: 0; cursor: pointer; }
+
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 12px;
+      border: 1.5px solid var(--border); background: var(--surface-2);
+      font-size: 19px; line-height: 1; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; padding: 0;
+    }
+    .icon-btn.selected {
+      border-color: var(--primary); background: var(--primary-soft);
+      box-shadow: 0 0 0 2px var(--primary);
+    }
 
     .toggle-row {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -466,19 +478,10 @@
 
         <section id="tab-shopping" class="list-stack hidden">
           <form id="shopping-add-form" class="card">
-            <div class="row" style="margin-bottom:10px;">
+            <div class="row">
               <input id="shop-item-name" class="input" type="text" placeholder="Add shopping item..." required />
-              <input id="shop-item-qty" class="input" type="text" placeholder="Qty" style="width:76px; flex-shrink:0;" />
-            </div>
-            <div class="row-between">
-              <select id="shop-item-cat" class="select" style="width:auto; flex:1;">
-                <option value="Produce">Produce</option>
-                <option value="Dairy">Dairy</option>
-                <option value="Pantry">Pantry</option>
-                <option value="Household">Household</option>
-                <option value="Other">Other</option>
-              </select>
-              <button type="submit" class="btn btn-primary">Add</button>
+              <input id="shop-item-qty" class="input" type="text" placeholder="Qty" style="width:84px; flex-shrink:0;" />
+              <button type="submit" class="btn btn-primary" style="flex-shrink:0;">Add</button>
             </div>
           </form>
           <div id="shopping-list-container" class="list-stack"></div>
@@ -536,7 +539,7 @@
         </div>
       </div>
       <div class="field">
-        <label>Icon</label>
+        <label>Icon <span id="chore-icon-selected-label" style="text-transform:none;font-weight:600;color:var(--primary);"></span></label>
         <div id="chore-icon-picker" class="swatch-row"></div>
       </div>
       <div class="field">
@@ -544,7 +547,7 @@
         <select id="chore-freq-select" class="select">
           <option value="Daily">Daily</option>
           <option value="Weekly">Weekly</option>
-          <option value="Bi-weekly">Bi-weekly</option>
+          <option value="Fortnightly">Fortnightly</option>
           <option value="As Needed">As Needed</option>
         </select>
       </div>
@@ -631,8 +634,17 @@
 
         const $ = (id) => document.getElementById(id);
         const ACCENT_COLORS = ['#4F46E5', '#0D9488', '#E11D48', '#D97706', '#7C3AED', '#059669', '#0284C7', '#EA580C'];
-        const CHORE_ICONS = ['🍽️', '🧹', '🗑️', '🧺', '🛁', '🪴', '🧽', '🛒', '🐕', '🪟', '🍳', '📦'];
-        const FREQ_FILTERS = ['All', 'My Turn', 'Daily', 'Weekly', 'Bi-weekly', 'As Needed'];
+        const CHORE_ICONS = [
+          '🍽️', '🧹', '🗑️', '🧺', '🛁', '🪴', '🧽', '🛒',
+          '🐕', '🪟', '🍳', '📦', '🧼', '🧻', '🛏️', '🛋️',
+          '🧊', '🔥', '🚗', '🌿', '🐾', '🧴', '🪫', '✨'
+        ];
+        const FREQ_FILTERS = ['All', 'My Turn', 'Daily', 'Weekly', 'Fortnightly', 'As Needed'];
+
+        function normalizeFrequency(freq) {
+          if (freq === 'Bi-weekly' || freq === 'Biweekly' || freq === 'bi-weekly') return 'Fortnightly';
+          return FREQ_FILTERS.slice(2).includes(freq) ? freq : 'Weekly';
+        }
 
         const STORAGE_HOUSE_KEY = 'scrubhub_household_v1';
         const STORAGE_ACTIVE_KEY = 'scrubhub_active_member_v1';
@@ -729,7 +741,7 @@
             { id: uid('ch'), name: 'Clean bathroom & sink', points: 30, icon: '🛁', frequency: 'Weekly', assignees: [creatorId], currentAssigneeId: creatorId, rotate: true },
             { id: uid('ch'), name: 'Wipe kitchen counters', points: 10, icon: '🧽', frequency: 'Daily', assignees: [], currentAssigneeId: null, rotate: false },
             { id: uid('ch'), name: 'Do shared laundry / towels', points: 20, icon: '🧺', frequency: 'Weekly', assignees: [], currentAssigneeId: null, rotate: false },
-            { id: uid('ch'), name: 'Water houseplants', points: 10, icon: '🪴', frequency: 'Bi-weekly', assignees: [], currentAssigneeId: null, rotate: false },
+            { id: uid('ch'), name: 'Water houseplants', points: 10, icon: '🪴', frequency: 'Fortnightly', assignees: [], currentAssigneeId: null, rotate: false },
             { id: uid('ch'), name: 'Deep clean fridge', points: 35, icon: '📦', frequency: 'As Needed', assignees: [], currentAssigneeId: null, rotate: false }
           ];
         }
@@ -1030,6 +1042,7 @@
         let currentTab = 'chores';
         let activeFilter = 'All';
         let purchasedExpanded = false;
+        let editingShopId = null;
         let cloudConnected = false;
         let firestoreDocRef = null;
         let firestoreSetDoc = null;
@@ -1105,6 +1118,7 @@
           h.pendingApprovals = Array.isArray(h.pendingApprovals) ? h.pendingApprovals : [];
           if (h.members.length > 0 && !h.members.some((m) => m.isAdmin)) h.members[0].isAdmin = true;
           h.chores.forEach((c) => {
+            c.frequency = normalizeFrequency(c.frequency);
             if (!Array.isArray(c.assignees)) c.assignees = c.assignedTo ? [c.assignedTo] : [];
             if (c.currentAssigneeId === undefined) c.currentAssigneeId = c.assignees[0] || null;
           });
@@ -1500,7 +1514,7 @@
           const filtered = household.chores.filter((c) => {
             if (activeFilter === 'All') return true;
             if (activeFilter === 'My Turn') return c.rotate ? c.currentAssigneeId === me.id : c.assignees.includes(me.id);
-            return c.frequency === activeFilter;
+            return normalizeFrequency(c.frequency) === activeFilter;
           });
 
           const listEl = $('chores-list');
@@ -1509,6 +1523,7 @@
             return;
           }
           listEl.innerHTML = filtered.map((c) => {
+            const freqLabel = normalizeFrequency(c.frequency);
             let assignHtml = `<button type="button" class="assign-pill badge-muted" data-edit-chore="${c.id}">Anyone</button>`;
             if (c.assignees.length > 0) {
               const cur = getMemberById(c.rotate ? c.currentAssigneeId : c.assignees[0]) || getMemberById(c.assignees[0]);
@@ -1516,7 +1531,7 @@
               assignHtml = `<button type="button" class="assign-pill" data-edit-chore="${c.id}" style="background:${escapeHtml(cur ? cur.color : '#4F46E5')};color:#fff;">${escapeHtml(label)}</button>`;
               if (c.rotate && c.assignees.length > 1) assignHtml += `<span class="badge badge-muted">↻ ${c.assignees.length}</span>`;
             }
-            return `<div class="chore-card"><div class="chore-icon">${escapeHtml(c.icon || '✅')}</div><div class="chore-body"><div class="chore-name">${escapeHtml(c.name)}</div><div class="chore-meta"><button type="button" class="pts-pill" data-edit-chore="${c.id}">+${c.points} pts ✎</button><span class="badge badge-muted">${escapeHtml(c.frequency)}</span>${assignHtml}</div></div><button type="button" class="complete-btn" data-complete-chore="${c.id}" title="Complete chore">✓</button></div>`;
+            return `<div class="chore-card"><div class="chore-icon">${escapeHtml(c.icon || '✅')}</div><div class="chore-body"><div class="chore-name">${escapeHtml(c.name)}</div><div class="chore-meta"><button type="button" class="pts-pill" data-edit-chore="${c.id}">+${c.points} pts ✎</button><span class="badge badge-muted">${escapeHtml(freqLabel)}</span>${assignHtml}</div></div><button type="button" class="complete-btn" data-complete-chore="${c.id}" title="Complete chore">✓</button></div>`;
           }).join('');
           listEl.querySelectorAll('[data-edit-chore]').forEach((b) => b.addEventListener('click', () => openChoreModal(b.dataset.editChore)));
           listEl.querySelectorAll('[data-complete-chore]').forEach((b) => b.addEventListener('click', () => completeChore(b.dataset.completeChore)));
@@ -1570,30 +1585,103 @@
           saveHousehold(); renderAll(); showToast(`Undid "${entry.choreName}" (-${entry.points} pts)`);
         }
 
+        function saveShopEdit(itemId) {
+          const nameInp = document.querySelector(`[data-edit-shop-name="${itemId}"]`);
+          const qtyInp = document.querySelector(`[data-edit-shop-qty="${itemId}"]`);
+          if (!nameInp) return;
+          const nextName = nameInp.value.trim();
+          const nextQty = qtyInp ? qtyInp.value.trim() : '';
+          if (!nextName) { showToast('Item name cannot be empty'); nameInp.focus(); return; }
+          const item = household.shopping.find((x) => x.id === itemId);
+          if (!item) return;
+          item.name = nextName;
+          item.qty = nextQty;
+          delete item.category;
+          editingShopId = null;
+          saveHousehold();
+          renderShopping();
+          showToast('Updated shopping item');
+        }
+
+        function renderShoppingItemRow(item, isPurchased = false) {
+          if (editingShopId === item.id) {
+            return `
+              <div class="shop-item ${isPurchased ? 'done' : ''}" data-shop-edit-row="${escapeHtml(item.id)}" style="flex-wrap:wrap;gap:8px;">
+                <div class="row" style="flex:1;min-width:210px;gap:6px;">
+                  <input type="text" class="input input-sm" data-edit-shop-name="${escapeHtml(item.id)}" value="${escapeHtml(item.name)}" placeholder="Item name" style="flex:1;" />
+                  <input type="text" class="input input-sm" data-edit-shop-qty="${escapeHtml(item.id)}" value="${escapeHtml(item.qty || '')}" placeholder="Qty" style="width:74px;flex-shrink:0;" />
+                </div>
+                <div class="row" style="gap:6px;">
+                  <button type="button" class="btn btn-primary btn-sm" data-save-shop="${escapeHtml(item.id)}">Save</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-cancel-shop="${escapeHtml(item.id)}">Cancel</button>
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <div class="shop-item ${isPurchased ? 'done' : ''}">
+              <input type="checkbox" ${isPurchased ? 'checked' : ''} data-toggle-shop="${escapeHtml(item.id)}" style="width:20px;height:20px;cursor:pointer;" />
+              <div style="flex:1;min-width:0;">
+                <div class="shop-name" style="font-size:14px;font-weight:700;">${escapeHtml(item.name)} ${item.qty ? `<span style="color:var(--text-muted);">(${escapeHtml(item.qty)})</span>` : ''}</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" data-edit-shop="${escapeHtml(item.id)}" title="Edit item">Edit</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-del-shop="${escapeHtml(item.id)}" title="Delete item">✕</button>
+            </div>
+          `;
+        }
+
         function renderShopping() {
           const el = $('shopping-list-container');
           if (!household) return;
           const active = household.shopping.filter((i) => !i.done);
           const purchased = household.shopping.filter((i) => i.done);
           let html = active.length
-            ? active.map((i) => `<div class="shop-item"><input type="checkbox" data-toggle-shop="${i.id}" style="width:20px;height:20px;cursor:pointer;" /><div style="flex:1;min-width:0;"><div class="shop-name" style="font-size:14px;font-weight:700;">${escapeHtml(i.name)} ${i.qty ? `<span style="color:var(--text-muted);">(${escapeHtml(i.qty)})</span>` : ''}</div><span class="badge badge-muted">${escapeHtml(i.category || 'Other')}</span></div><button type="button" class="btn btn-secondary btn-sm" data-del-shop="${i.id}">✕</button></div>`).join('')
+            ? active.map((i) => renderShoppingItemRow(i, false)).join('')
             : `<div class="card" style="text-align:center;color:var(--text-muted);font-size:13px;">Your shopping list is empty. Add items above!</div>`;
           if (purchased.length) {
-            html += `<div class="card" style="padding:12px 14px;"><div class="row-between"><button type="button" class="btn btn-secondary btn-sm" id="toggle-purchased-btn">${purchasedExpanded ? '▼' : '▶'} Purchased (${purchased.length})</button><button type="button" class="btn btn-danger btn-sm" id="clear-purchased-btn">Clear Purchased</button></div>${purchasedExpanded ? `<div class="list-stack" style="margin-top:10px;gap:8px;">${purchased.map((i) => `<div class="shop-item done"><input type="checkbox" checked data-toggle-shop="${i.id}" style="width:20px;height:20px;" /><div style="flex:1;" class="shop-name">${escapeHtml(i.name)}</div><button type="button" class="btn btn-secondary btn-sm" data-del-shop="${i.id}">✕</button></div>`).join('')}</div>` : ''}</div>`;
+            html += `<div class="card" style="padding:12px 14px;"><div class="row-between"><button type="button" class="btn btn-secondary btn-sm" id="toggle-purchased-btn">${purchasedExpanded ? '▼' : '▶'} Purchased (${purchased.length})</button><button type="button" class="btn btn-danger btn-sm" id="clear-purchased-btn">Clear Purchased</button></div>${purchasedExpanded ? `<div class="list-stack" style="margin-top:10px;gap:8px;">${purchased.map((i) => renderShoppingItemRow(i, true)).join('')}</div>` : ''}</div>`;
           }
           el.innerHTML = html;
+
           el.querySelectorAll('[data-toggle-shop]').forEach((cb) => cb.addEventListener('change', () => {
             const item = household.shopping.find((x) => x.id === cb.dataset.toggleShop);
-            if (item) { item.done = !item.done; saveHousehold(); renderShopping(); }
+            if (item) {
+              item.done = !item.done;
+              if (editingShopId === item.id) editingShopId = null;
+              saveHousehold(); renderShopping();
+            }
+          }));
+          el.querySelectorAll('[data-edit-shop]').forEach((b) => b.addEventListener('click', () => {
+            editingShopId = b.dataset.editShop;
+            renderShopping();
+            const inp = document.querySelector(`[data-edit-shop-name="${editingShopId}"]`);
+            if (inp) { inp.focus(); inp.select(); }
+          }));
+          el.querySelectorAll('[data-save-shop]').forEach((b) => b.addEventListener('click', () => saveShopEdit(b.dataset.saveShop)));
+          el.querySelectorAll('[data-cancel-shop]').forEach((b) => b.addEventListener('click', () => {
+            editingShopId = null;
+            renderShopping();
+          }));
+          el.querySelectorAll('[data-shop-edit-row] input').forEach((inp) => inp.addEventListener('keydown', (e) => {
+            const row = e.target.closest('[data-shop-edit-row]');
+            const id = row ? row.dataset.shopEditRow : null;
+            if (!id) return;
+            if (e.key === 'Enter') { e.preventDefault(); saveShopEdit(id); }
+            else if (e.key === 'Escape') { e.preventDefault(); editingShopId = null; renderShopping(); }
           }));
           el.querySelectorAll('[data-del-shop]').forEach((b) => b.addEventListener('click', () => {
+            if (editingShopId === b.dataset.delShop) editingShopId = null;
             household.shopping = household.shopping.filter((x) => x.id !== b.dataset.delShop);
             saveHousehold(); renderShopping();
           }));
           const tp = $('toggle-purchased-btn');
           if (tp) tp.addEventListener('click', () => { purchasedExpanded = !purchasedExpanded; renderShopping(); });
           const cp = $('clear-purchased-btn');
-          if (cp) cp.addEventListener('click', () => { household.shopping = household.shopping.filter((x) => !x.done); saveHousehold(); renderShopping(); showToast('Cleared purchased items'); });
+          if (cp) cp.addEventListener('click', () => {
+            editingShopId = null;
+            household.shopping = household.shopping.filter((x) => !x.done);
+            saveHousehold(); renderShopping(); showToast('Cleared purchased items');
+          });
         }
 
         function renderHistory() {
@@ -1922,6 +2010,7 @@
             if (unsubscribeSnap) { try { unsubscribeSnap(); } catch (_) {} unsubscribeSnap = null; }
             cloudConnected = false; firestoreDocRef = null; firestoreSetDoc = null;
             household = null; activeMemberId = null; pendingJoinMember = null;
+            editingShopId = null;
             currentTab = 'chores';
             safeRemove(STORAGE_HOUSE_KEY); safeRemove(STORAGE_ACTIVE_KEY);
             try { window.sessionStorage.removeItem(STORAGE_TAB_KEY); } catch (_) {}
@@ -1956,6 +2045,18 @@
         }
 
         // ==================== CHORE MODAL ====================
+        function renderChoreIconPicker() {
+          const picker = $('chore-icon-picker');
+          const lbl = $('chore-icon-selected-label');
+          if (lbl) lbl.textContent = `(${modalIcon})`;
+          picker.innerHTML = CHORE_ICONS.map((ic) => `
+            <button type="button" class="icon-btn ${ic === modalIcon ? 'selected' : ''}" data-pick-icon="${ic}" aria-label="Select icon ${ic}" aria-pressed="${ic === modalIcon ? 'true' : 'false'}">${ic}</button>
+          `).join('');
+          picker.querySelectorAll('[data-pick-icon]').forEach((b) => b.addEventListener('click', () => {
+            modalIcon = b.dataset.pickIcon;
+            renderChoreIconPicker();
+          }));
+        }
         function renderChoreModalAssignUI() {
           const chipsEl = $('chore-assign-chips');
           chipsEl.innerHTML = `<button type="button" class="assign-chip ${modalAssignees.length === 0 ? 'selected' : ''}" data-assign-id="ANYONE">Anyone</button>`
@@ -1987,12 +2088,11 @@
           $('delete-chore-btn').classList.toggle('hidden', !(isActiveAdmin() && chore));
           $('chore-name-input').value = chore ? chore.name : '';
           $('chore-points-input').value = chore ? chore.points : 15;
-          $('chore-freq-select').value = chore ? chore.frequency : 'Weekly';
+          $('chore-freq-select').value = chore ? normalizeFrequency(chore.frequency) : 'Weekly';
           modalIcon = chore ? (chore.icon || CHORE_ICONS[0]) : CHORE_ICONS[0];
           modalAssignees = chore ? [...chore.assignees] : [];
           $('chore-rotate-toggle').checked = chore ? Boolean(chore.rotate) : false;
-          $('chore-icon-picker').innerHTML = CHORE_ICONS.map((ic) => `<button type="button" class="btn btn-secondary btn-sm ${ic === modalIcon ? 'btn-primary' : ''}" data-pick-icon="${ic}" style="font-size:18px;padding:6px 9px;">${ic}</button>`).join('');
-          $('chore-icon-picker').querySelectorAll('[data-pick-icon]').forEach((b) => b.addEventListener('click', () => { modalIcon = b.dataset.pickIcon; openChoreModal(editingChoreId); }));
+          renderChoreIconPicker();
           renderChoreModalAssignUI();
           $('chore-modal').classList.remove('hidden');
         }
@@ -2008,7 +2108,7 @@
           if (!name) return;
           const payload = {
             name, points: Math.max(1, parseInt($('chore-points-input').value, 10) || 10),
-            icon: modalIcon, frequency: $('chore-freq-select').value,
+            icon: modalIcon, frequency: normalizeFrequency($('chore-freq-select').value),
             assignees: [...modalAssignees],
             currentAssigneeId: modalAssignees.length >= 2 && $('chore-rotate-toggle').checked ? $('chore-turn-select').value : (modalAssignees[0] || null),
             rotate: $('chore-rotate-toggle').checked
@@ -2156,7 +2256,7 @@
           e.preventDefault();
           const name = $('shop-item-name').value.trim();
           if (!name) return;
-          household.shopping.unshift({ id: uid('sh'), name, qty: $('shop-item-qty').value.trim(), category: $('shop-item-cat').value, done: false });
+          household.shopping.unshift({ id: uid('sh'), name, qty: $('shop-item-qty').value.trim(), done: false });
           $('shop-item-name').value = ''; $('shop-item-qty').value = '';
           saveHousehold(); renderShopping();
         });
