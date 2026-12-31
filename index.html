@@ -1922,7 +1922,9 @@
             if (unsubscribeSnap) { try { unsubscribeSnap(); } catch (_) {} unsubscribeSnap = null; }
             cloudConnected = false; firestoreDocRef = null; firestoreSetDoc = null;
             household = null; activeMemberId = null; pendingJoinMember = null;
+            currentTab = 'chores';
             safeRemove(STORAGE_HOUSE_KEY); safeRemove(STORAGE_ACTIVE_KEY);
+            try { window.sessionStorage.removeItem(STORAGE_TAB_KEY); } catch (_) {}
             if (code) {
               const map = loadMemberByCodeMap();
               delete map[code];
@@ -1943,14 +1945,10 @@
           renderTopBar(); renderScoreboard(); renderApprovals(); renderChores(); renderShopping(); renderHistory(); renderSettings();
           switchTab(currentTab);
         }
-        const savedTab = safeGet(STORAGE_TAB_KEY);
-          if (['chores', 'shopping', 'history', 'settings'].includes(savedTab)) {
-          currentTab = savedTab;
-          }  
         function switchTab(tab) {
           const validTabs = ['chores', 'shopping', 'history', 'settings'];
           currentTab = validTabs.includes(tab) ? tab : 'chores';
-          safeSet(STORAGE_TAB_KEY, currentTab);
+          try { window.sessionStorage.setItem(STORAGE_TAB_KEY, currentTab); } catch (_) {}
           validTabs.forEach((t) => $(`tab-${t}`).classList.toggle('hidden', t !== currentTab));
           document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === currentTab));
           $('fab-add-chore').classList.toggle('hidden', currentTab !== 'chores');
@@ -2187,6 +2185,9 @@
         if (joinParam && (!household || household.joinCode !== joinParam)) {
           openOnboarding('join', Boolean(household), joinParam);
         } else if (household) {
+          let savedTab = null;
+          try { savedTab = window.sessionStorage.getItem(STORAGE_TAB_KEY); } catch (_) {}
+          currentTab = ['chores', 'shopping', 'history', 'settings'].includes(savedTab) ? savedTab : 'chores';
           renderAll();
           initCloudSync(household.joinCode);
           evaluatePushAlerts();
