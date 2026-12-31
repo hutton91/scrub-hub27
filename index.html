@@ -4,6 +4,7 @@
   <!-- Exact Firebase configuration for project scrub-hub-27 -->
   <script>
     window.__app_id = "scrub-hub-27";
+    window.__vapid_key = "BGh46iPc429YvM4HGJRyZ5EtcxyqlatB95uJjs2rY_deMUiJ0V4Z_yVfL3QSYMx2kpMxWMFlE4D-su_5THgQ5qY";
     window.__firebase_config = JSON.stringify({
       apiKey: "AIzaSyDc5BGN2uxN5nBbaVN8T42qcRBwjSckxOI",
       authDomain: "scrub-hub-27.firebaseapp.com",
@@ -637,6 +638,7 @@
         const STORAGE_ACTIVE_KEY = 'scrubhub_active_member_v1';
         const STORAGE_MEMBER_MAP_KEY = 'scrubhub_member_by_code_v1';
         const STORAGE_NOTIF_PREFS_KEY = 'scrubhub_notif_prefs_v1';
+        const STORAGE_DEVICE_ID_KEY = 'scrubhub_device_id_v1';
         const THEME_KEY = 'scrubhub_theme';
 
         // One-time automatic migration from legacy flatmate_* keys
@@ -653,6 +655,16 @@
             }
           });
         })();
+
+        // Stable per-device ID for closed-app FCM pushTokens
+        function getOrCreateDeviceId() {
+          let id = safeGet(STORAGE_DEVICE_ID_KEY);
+          if (!id) {
+            id = 'dev_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+            safeSet(STORAGE_DEVICE_ID_KEY, id);
+          }
+          return id;
+        }
 
         // Per-household pinned member ID persistence
         function loadMemberByCodeMap() {
@@ -721,7 +733,7 @@
           ];
         }
 
-        // ==================== PWA INSTALL & SERVICE WORKER ====================
+        // ==================== PWA INSTALL & STANDALONE SERVICE WORKER ====================
         let deferredInstallPrompt = null;
         let swRegistration = null;
 
@@ -734,30 +746,83 @@
         function registerSafeServiceWorker() {
           if (!('serviceWorker' in navigator)) return;
           if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') return;
-          try {
-            const swCode = `
-              const CACHE = 'scrubhub-shell-v1';
-              self.addEventListener('install', (e) => { self.skipWaiting(); });
-              self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
-              self.addEventListener('notificationclick', (e) => {
-                e.notification.close();
-                e.waitUntil(
-                  clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-                    if (list.length > 0) return list[0].focus();
-                    return clients.openWindow ? clients.openWindow('/') : null;
-                  })
-                );
-              });
-            `;
-            const blob = new Blob([swCode], { type: 'application/javascript' });
-            const swUrl = URL.createObjectURL(blob);
-            navigator.serviceWorker.register(swUrl).then((reg) => {
-              swRegistration = reg;
-              setTimeout(() => { try { URL.revokeObjectURL(swUrl); } catch (_) {} }, 5000);
-            }).catch(() => {});
-          } catch (_) {}
+          navigator.serviceWorker.register('./sw.js', { scope: './' })
+            .then((reg) => { swRegistration = reg; })
+            .catch((err) => { console.warn('[Scrub Hub] sw.js registration failed:', err && err.message); });
         }
         registerSafeServiceWorker();
+
+        // Register & sync closed-app FCM push token to Firestore
+        async function syncPushSubscription(requestPerm = false) {
+          try {
+            const me = getActiveMember();
+            if (!household || !household.joinCode || !me) return false;
+            if (!getNotificationSupport() || !('serviceWorker' in navigator)) return false;
+
+            let perm = Notification.permission;
+            if (perm === 'default' && requestPerm) {
+              perm = await Notification.requestPermission();
+            }
+            if (perm !== 'granted') return false;
+
+            if (typeof __firebase_config === 'undefined' || !__firebase_config) return false;
+            const vapidKey = window.__vapid_key || '';
+            if (!vapidKey) return false;
+
+            const cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+            const [
+              { initializeApp, getApps },
+              { getAuth, signInAnonymously },
+              { getFirestore, doc, setDoc },
+              { getMessaging, getToken, isSupported }
+            ] = await Promise.all([
+              import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+              import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+              import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js'),
+              import('https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging.js')
+            ]);
+
+            if (!(await isSupported())) return false;
+
+            const app = getApps().length ? getApps()[0] : initializeApp(cfg);
+            const auth = getAuth(app);
+            if (!auth.currentUser) await signInAnonymously(auth);
+
+            const reg = swRegistration || await navigator.serviceWorker.register('./sw.js', { scope: './' });
+            swRegistration = reg;
+
+            const messaging = getMessaging(app);
+            const token = await getToken(messaging, {
+              vapidKey,
+              serviceWorkerRegistration: reg
+            });
+            if (!token) return false;
+
+            const db = getFirestore(app);
+            const deviceId = getOrCreateDeviceId();
+            const timezone = (Intl.DateTimeFormat().resolvedOptions().timeZone) || 'Europe/London';
+
+            await setDoc(
+              doc(db, 'scrubhub_households', household.joinCode, 'pushTokens', deviceId),
+              {
+                token,
+                memberId: me.id,
+                timezone,
+                dailyEnabled: Boolean(notifPrefs.dailyEnabled),
+                dailyTime: notifPrefs.dailyTime || '19:00',
+                overtakenEnabled: Boolean(notifPrefs.overtakenEnabled),
+                streakEnabled: Boolean(notifPrefs.streakEnabled),
+                streakThreshold: Math.max(2, Number(notifPrefs.streakThreshold || 2)),
+                updatedAt: Date.now()
+              },
+              { merge: true }
+            );
+            return true;
+          } catch (err) {
+            console.warn('[Scrub Hub] syncPushSubscription failed:', err && err.code, err && err.message);
+            return false;
+          }
+        }
 
         function downloadIndexHtml() {
           try {
@@ -862,7 +927,12 @@
           }
           try {
             const perm = await Notification.requestPermission();
-            showToast(perm === 'granted' ? 'Browser notifications enabled!' : `Permission: ${perm}`);
+            if (perm === 'granted') {
+              const synced = await syncPushSubscription(false);
+              showToast(synced ? 'Push notifications enabled & synced!' : 'Browser notifications enabled!');
+            } else {
+              showToast(`Permission: ${perm}`);
+            }
           } catch (_) { showToast('Could not request notification permission'); }
           renderSettings();
         }
@@ -1553,11 +1623,11 @@
                 <h2 class="card-title" style="margin:0;">Push Notifications</h2>
                 <span class="badge ${permBadgeClass}">${escapeHtml(permLabel)}</span>
               </div>
-              <p class="card-sub">Saved per device. Falls back to in-app banners if browser alerts are blocked.</p>
+              <p class="card-sub">Saved per device and synced to Firebase Cloud Messaging for closed-app alerts.</p>
 
               <div class="row" style="margin-bottom:12px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-primary btn-sm" id="notif-request-btn" style="flex:1;">
-                  ${perm === 'granted' ? 'Notifications Enabled' : 'Enable Browser Notifications'}
+                  ${perm === 'granted' ? 'Sync Push Subscription' : 'Enable Browser Notifications'}
                 </button>
                 <button type="button" class="btn btn-secondary btn-sm" id="notif-test-btn">Test Alert</button>
               </div>
@@ -1597,7 +1667,7 @@
               </div>
 
               <div class="info-note" style="margin-top:10px;">
-                <strong>Phone &amp; Background Note:</strong> On iPhone/iPad (iOS 16.4+), add Scrub Hub to your Home Screen first so web notifications work. True closed-app push delivery across devices also requires Firebase Cloud Messaging (FCM) + a lightweight backend sender.
+                <strong>Phone &amp; Background Note:</strong> On iPhone/iPad (iOS 16.4+), add Scrub Hub to your Home Screen first so web notifications work. True closed-app push delivery across devices uses <code>./sw.js</code> + Firebase Cloud Messaging (FCM).
               </div>
             </div>
 
@@ -1703,7 +1773,7 @@
             me.name = newName; saveHousehold(); renderAll(); showToast('Profile updated');
           });
 
-          // Notification bindings
+          // Notification bindings (syncs to Firestore pushTokens)
           $('notif-request-btn').addEventListener('click', requestNotificationPermission);
           $('notif-test-btn').addEventListener('click', () => {
             fireScrubNotification('Scrub Hub Test Alert', 'Notifications are wired up and working on this device.', 'scrubhub-test');
@@ -1714,6 +1784,7 @@
             saveNotifPrefs();
             $('notif-daily-time-box').classList.toggle('hidden', !notifPrefs.dailyEnabled);
             checkDailyReminder();
+            syncPushSubscription(false);
           });
           $('notif-daily-time').addEventListener('change', (e) => {
             if (/^\d{2}:\d{2}$/.test(e.target.value)) {
@@ -1721,6 +1792,7 @@
               notifPrefs.lastDailySentDate = '';
               saveNotifPrefs();
               showToast(`Daily reminder set for ${notifPrefs.dailyTime}`);
+              syncPushSubscription(false);
             }
           });
           $('notif-overtaken-toggle').addEventListener('change', (e) => {
@@ -1728,6 +1800,7 @@
             notifPrefs.lastOvertakenKey = '';
             saveNotifPrefs();
             showToast(e.target.checked ? 'Overtaken alerts enabled' : 'Overtaken alerts disabled');
+            syncPushSubscription(false);
           });
           $('notif-streak-toggle').addEventListener('change', (e) => {
             notifPrefs.streakEnabled = e.target.checked;
@@ -1735,12 +1808,14 @@
             saveNotifPrefs();
             $('notif-streak-box').classList.toggle('hidden', !notifPrefs.streakEnabled);
             showToast(e.target.checked ? 'Streak alerts enabled' : 'Streak alerts disabled');
+            syncPushSubscription(false);
           });
           $('notif-streak-threshold').addEventListener('change', (e) => {
             notifPrefs.streakThreshold = Math.max(2, Math.min(10, parseInt(e.target.value, 10) || 2));
             notifPrefs.lastStreakKey = '';
             saveNotifPrefs();
             showToast(`Streak alert set to ${notifPrefs.streakThreshold}+ tasks`);
+            syncPushSubscription(false);
           });
 
           // PWA install / download bindings
@@ -2061,6 +2136,9 @@
           initCloudSync(household.joinCode);
           evaluatePushAlerts();
           checkDailyReminder();
+          if (getNotificationSupport() && Notification.permission === 'granted') {
+            syncPushSubscription(false);
+          }
         } else {
           openOnboarding('create', false);
         }
