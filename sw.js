@@ -2,14 +2,13 @@
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
 
-// Replace with your real firebaseConfig values from scrub-hub-27
 firebase.initializeApp({
-  apiKey: 'YOUR_API_KEY',
-  authDomain: 'scrub-hub-27.firebaseapp.com',
-  projectId: 'scrub-hub-27',
-  storageBucket: 'scrub-hub-27.firebasestorage.app',
-  messagingSenderId: 'YOUR_MESSAGING_SENDER_ID',
-  appId: 'YOUR_APP_ID'
+  apiKey: "AIzaSyDc5BGN2uxN5nBbaVN8T42qcRBwjSckxOI",
+  authDomain: "scrub-hub-27.firebaseapp.com",
+  projectId: "scrub-hub-27",
+  storageBucket: "scrub-hub-27.firebasestorage.app",
+  messagingSenderId: "983777835790",
+  appId: "1:983777835790:web:ddf7a60d4ba089f11c755f"
 });
 
 const messaging = firebase.messaging();
@@ -39,7 +38,6 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { title: 'Scrub Hub', body: event.data.text() };
   }
-  // Avoid double-showing if FCM compat already handled a notification payload
   if (data.notification) return;
 
   const title = data.title || 'Scrub Hub';
